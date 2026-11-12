@@ -35,6 +35,19 @@
 
 html {
   -webkit-tap-highlight-color: transparent;
+  scrollbar-gutter: stable;
+}
+
+/* Native and custom dialogs keep their own scroll without moving the page. */
+html:has(dialog:modal, [role='dialog'][aria-modal='true']),
+body:has(dialog:modal, [role='dialog'][aria-modal='true']) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+dialog:modal,
+[role='dialog'][aria-modal='true'] {
+  overscroll-behavior: contain;
 }
 
 body {
