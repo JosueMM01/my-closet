@@ -1,28 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useSync } from '@/components/providers';
 import { Button, Field, TextInput } from '@/components/ui';
-import { getDailyWeather, getWeatherSettings, setDailyWeather, setWeatherSettings } from '@/lib/weather/local';
-import {
-  dailyWeatherSchema,
-  weatherSearchResponseSchema,
-  type DailyWeather,
-  type WeatherCity,
-} from '@/lib/weather/types';
-
-const LOADING_WEATHER: DailyWeather | null = null;
-const inFlight = new Map<string, Promise<DailyWeather>>();
-
-function localDateIn(timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
-}
+import { getDailyWeather, getWeatherSettings, setWeatherSettings } from '@/lib/weather/local';
+import { refreshWeather, searchWeatherCities } from '@/lib/weather/sync';
+import { weatherDateIn, type DailyWeather, type WeatherCity } from '@/lib/weather/types';
 
 function weatherLabel(code: number): string {
   if (code === 0) return 'Despejado';
@@ -35,84 +19,41 @@ function weatherLabel(code: number): string {
   return 'Tormenta';
 }
 
-export async function refreshWeather(userId: string, city: WeatherCity, force = false): Promise<DailyWeather> {
-  const date = localDateIn(city.timezone);
-  const existing = await getDailyWeather(userId, city.id, date);
-  if (existing && !force) return existing;
-  const key = `${userId}:${city.id}:${date}`;
-  const pending = inFlight.get(key);
-  if (pending) return pending;
-  const request = (async () => {
-    const params = new URLSearchParams({ city: JSON.stringify(city) });
-    const response = await fetch(`/api/weather/forecast?${params}`, { cache: 'no-store' });
-    if (!response.ok) throw new Error('No se pudo actualizar el pronóstico.');
-    const body = await response.json();
-    const result = dailyWeatherSchema.safeParse({
-      city,
-      localDate: date,
-      fetchedAt: new Date().toISOString(),
-      currentTemperature: body.current.temperature_2m,
-      weatherCode: body.current.weather_code,
-      minimumTemperature: body.daily.temperature_2m_min?.[0],
-      averageTemperature: body.daily.temperature_2m_mean?.[0],
-      maximumTemperature: body.daily.temperature_2m_max?.[0],
-      precipitationProbability: body.daily.precipitation_probability_max?.[0],
-    });
-    if (!result.success) throw new Error('El pronóstico recibido no es válido.');
-    await setDailyWeather(userId, result.data);
-    return result.data;
-  })();
-  inFlight.set(key, request);
-  try {
-    return await request;
-  } finally {
-    inFlight.delete(key);
-  }
-}
-
 export function WeatherCard({ userId, compact = false, onWeather }: { userId: string; compact?: boolean; onWeather?: (weather: DailyWeather | null) => void }) {
-  const [weather, setWeather] = useState<DailyWeather | null>(LOADING_WEATHER);
-  const [cityName, setCityName] = useState<string | null>(null);
-  const [offline, setOffline] = useState(false);
-  const [error, setError] = useState(false);
-
-  const load = useCallback(async () => {
-    const settings = await getWeatherSettings(userId);
-    if (!settings) {
-      setWeather(null);
-      setCityName(null);
-      setError(false);
-      return;
-    }
-    const date = localDateIn(settings.city.timezone);
-    const cached = await getDailyWeather(userId, settings.city.id, date);
-    setWeather(cached);
-    setCityName(settings.city.name);
-    setOffline(!navigator.onLine);
-    setError(false);
-    if (!cached && !navigator.onLine) return;
-    if (cached || !navigator.onLine) return;
-    try {
-      setWeather(await refreshWeather(userId, settings.city));
-    } catch {
-      setError(true);
-    }
-  }, [userId]);
+  const { online } = useSync();
+  const city = useLiveQuery(async () => (await getWeatherSettings(userId))?.city ?? null, [userId]);
+  const [now, setNow] = useState(() => new Date());
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const date = city ? weatherDateIn(city.timezone, now) : null;
+  const cityName = city?.name;
+  const key = city && date ? `${userId}:${city.id}:${date}` : null;
+  const stored = useLiveQuery(
+    () => city && date ? getDailyWeather(userId, city.id, date) : Promise.resolve(null),
+    [key],
+  );
+  const weather = stored?.city.id === city?.id && stored?.localDate === date ? stored : null;
 
   useEffect(() => {
-    queueMicrotask(() => { void load(); });
-    const onOnline = () => { setOffline(false); void load(); };
-    const onOffline = () => setOffline(true);
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
+    const update = () => setNow(new Date());
+    const timer = window.setInterval(update, 60_000);
+    document.addEventListener('visibilitychange', update);
     return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
     };
-  }, [load]);
+  }, []);
 
-  useEffect(() => { onWeather?.(weather); }, [onWeather, weather]);
+  useEffect(() => {
+    if (!online || !city || !date || stored === undefined || weather) return;
+    let active = true;
+    void refreshWeather(userId, city, date).catch(() => { if (active) setFailedKey(key); });
+    return () => { active = false; };
+  }, [online, city, date, stored, weather, key, userId]);
 
+  useEffect(() => { onWeather?.(weather ?? null); }, [onWeather, weather]);
+
+  const offline = !online;
+  const error = Boolean(key && failedKey === key);
   if (!cityName) {
     return (
       <section className="card-surface flex flex-wrap items-center justify-between gap-3 p-4" aria-label="Clima">
@@ -139,9 +80,10 @@ export function WeatherCard({ userId, compact = false, onWeather }: { userId: st
         <WeatherValue label="Máxima" value={weather ? `${Math.round(weather.maximumTemperature)}°` : '--°'} />
         <WeatherValue label="Lluvia" value={weather ? `${Math.round(weather.precipitationProbability)}%` : '--%'} />
       </div>
-      <p className="mt-3 text-xs text-text-muted">
-        {weather ? `Promedio del día ${Math.round(weather.averageTemperature)}° · guardado para hoy` : offline ? 'Sin conexión y todavía no hay datos de hoy.' : error ? 'No se pudo consultar el clima. Intenta más tarde.' : 'Consultando el pronóstico…'}
-      </p>
+      <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-text-secondary">
+        <p>{weather ? `Promedio del día ${Math.round(weather.averageTemperature)}° · guardado para hoy` : offline ? 'Sin conexión y todavía no hay datos de hoy.' : error ? 'No se pudo consultar el clima. Intenta más tarde.' : 'Consultando el pronóstico…'}</p>
+        {weather && <a href="https://open-meteo.com/" className="underline" rel="noreferrer" target="_blank">Open-Meteo</a>}
+      </div>
     </section>
   );
 }
@@ -171,14 +113,10 @@ export function WeatherSettings({ userId }: { userId: string }) {
     setLoading(true);
     setMessage(null);
     try {
-      const response = await fetch(`/api/weather/cities?q=${encodeURIComponent(query.trim())}`, { cache: 'no-store' });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? 'No se encontraron ciudades.');
-      const parsed = weatherSearchResponseSchema.safeParse(body);
-      if (!parsed.success) throw new Error('Respuesta de ciudades inválida.');
-      setCities(parsed.data.results);
+      const { results } = await searchWeatherCities(query);
+      setCities(results);
       setSelected(null);
-      setMessage(parsed.data.results.length ? null : 'No se encontraron coincidencias.');
+      setMessage(results.length ? null : 'No se encontraron coincidencias.');
     } catch (caught) {
       setMessage(caught instanceof Error ? caught.message : 'No se pudo buscar la ciudad.');
     } finally {
@@ -188,10 +126,15 @@ export function WeatherSettings({ userId }: { userId: string }) {
 
   async function save(): Promise<void> {
     if (!selected) return;
-    await setWeatherSettings(userId, { city: selected });
-    setSavedCity(selected);
-    setCities([]);
-    setMessage('Ciudad guardada en este dispositivo.');
+    try {
+      await setWeatherSettings(userId, { city: selected });
+      setSavedCity(selected);
+      setCities([]);
+      setMessage('Ciudad guardada en este dispositivo.');
+      if (navigator.onLine) void refreshWeather(userId, selected, weatherDateIn(selected.timezone)).catch(() => {});
+    } catch {
+      setMessage('No se pudo guardar la ciudad. Inténtalo otra vez.');
+    }
   }
 
   return (

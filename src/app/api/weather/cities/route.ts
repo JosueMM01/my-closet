@@ -16,7 +16,7 @@ const responseSchema = z.object({
     latitude: z.number(),
     longitude: z.number(),
     timezone: z.string(),
-  }).passthrough()).default([]),
+  })).default([]),
 }).passthrough();
 
 export async function GET(request: Request) {

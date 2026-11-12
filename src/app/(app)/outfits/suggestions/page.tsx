@@ -111,26 +111,36 @@ export default function OutfitSuggestionsPage() {
   if (!profile) return null;
 
   function updateContext(patch: Partial<RecommendationContext>): void {
+    if (!profile) return;
+    const { userId } = profile;
+    const db = getDB();
     setError(null);
     setVariationSeed(0);
-    void Promise.all([
-      setRecommendationContext(profile!.userId, { ...context, ...patch }),
-      setWeatherContextOverrides(profile!.userId, {
-        temperature: (data?.overrides.temperature ?? false) || 'temperature' in patch,
-        rain: (data?.overrides.rain ?? false) || 'rain' in patch,
-      }),
-    ]).catch(() => {
+    void db.transaction('rw', db.kv, async () => {
+      const [manual, overrides] = await Promise.all([getRecommendationContext(userId), getWeatherContextOverrides(userId)]);
+      await Promise.all([
+        setRecommendationContext(userId, { ...(manual ?? DEFAULT_RECOMMENDATION_CONTEXT), ...patch }),
+        setWeatherContextOverrides(userId, {
+          temperature: overrides.temperature || 'temperature' in patch,
+          rain: overrides.rain || 'rain' in patch,
+        }),
+      ]);
+    }).catch(() => {
       setError('No se pudo guardar el contexto en este dispositivo.');
     });
   }
 
   function resetContext(): void {
+    if (!profile) return;
+    const db = getDB();
+    const { userId } = profile;
     setError(null);
     setVariationSeed(0);
-    void clearRecommendationContext(profile!.userId).catch(() => {
+    void db.transaction('rw', db.kv, async () => {
+      await Promise.all([clearRecommendationContext(userId), clearWeatherContextOverrides(userId)]);
+    }).catch(() => {
       setError('No se pudo restablecer el contexto.');
     });
-    void clearWeatherContextOverrides(profile!.userId);
   }
 
   async function saveSuggestion(key: string): Promise<void> {

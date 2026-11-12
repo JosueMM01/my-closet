@@ -46,6 +46,8 @@ export async function setDailyWeather(userId: string, weather: DailyWeather): Pr
   const value = dailyWeatherSchema.parse(weather);
   const db = getDB();
   await db.transaction('rw', db.kv, async () => {
+    const settings = await getWeatherSettings(userId);
+    if (settings?.city.id !== value.city.id) return;
     await db.kv.put({ key: dailyKey(userId, weather.city.id, weather.localDate), value });
     const olderKeys = await db.kv.where('key').startsWith(`${DAILY_PREFIX}${userId}:${weather.city.id}:`).primaryKeys();
     const retained = new Set(olderKeys.slice(-4));
@@ -68,4 +70,3 @@ export async function setWeatherContextOverrides(userId: string, value: WeatherC
 export async function clearWeatherContextOverrides(userId: string): Promise<void> {
   await getDB().kv.delete(`${CONTEXT_OVERRIDE_PREFIX}${userId}`);
 }
-
