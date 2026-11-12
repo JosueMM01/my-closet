@@ -6,9 +6,40 @@ import {
 } from './types';
 
 const inFlight = new Map<string, Promise<void>>();
+const citySearchCache = new Map<string, { expiresAt: number; results: WeatherCity[] }>();
 
-export function searchWeatherCities(query: string) {
-  return requestJSON(`/api/weather/cities?q=${encodeURIComponent(query.trim())}`, weatherSearchResponseSchema, { cache: 'no-store' });
+const CITY_SEARCH_CACHE_MS = 15 * 60 * 1_000;
+const CITY_SEARCH_CACHE_SIZE = 20;
+
+export function getCachedWeatherCities(query: string): WeatherCity[] | null {
+  const key = query.trim().toLocaleLowerCase('es');
+  const entry = citySearchCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    citySearchCache.delete(key);
+    return null;
+  }
+  citySearchCache.delete(key);
+  citySearchCache.set(key, entry);
+  return entry.results;
+}
+
+export async function searchWeatherCities(query: string, signal?: AbortSignal) {
+  const key = query.trim().toLocaleLowerCase('es');
+  const cached = getCachedWeatherCities(key);
+  if (cached) return { results: cached };
+  const result = await requestJSON(
+    `/api/weather/cities?q=${encodeURIComponent(query.trim())}`,
+    weatherSearchResponseSchema,
+    { cache: 'no-store', signal },
+  );
+  citySearchCache.set(key, { expiresAt: Date.now() + CITY_SEARCH_CACHE_MS, results: result.results });
+  while (citySearchCache.size > CITY_SEARCH_CACHE_SIZE) {
+    const oldest = citySearchCache.keys().next().value;
+    if (oldest === undefined) break;
+    citySearchCache.delete(oldest);
+  }
+  return result;
 }
 
 export async function refreshWeather(userId: string, city: WeatherCity, date: string): Promise<void> {
