@@ -47,10 +47,10 @@ export const weatherForecastResponseSchema = z.object({
   city: weatherCitySchema,
   current: z.object({ temperature_2m: z.number(), weather_code: z.number().int() }).passthrough(),
   daily: z.object({
-    time: z.array(z.string()),
-    temperature_2m_min: z.array(z.number()),
-    temperature_2m_mean: z.array(z.number()),
-    temperature_2m_max: z.array(z.number()),
-    precipitation_probability_max: z.array(z.number()),
+    time: z.array(z.string()).min(1),
+    temperature_2m_min: z.array(z.number()).min(1),
+    temperature_2m_mean: z.array(z.number()).min(1),
+    temperature_2m_max: z.array(z.number()).min(1),
+    precipitation_probability_max: z.array(z.number().nullable()).min(1),
   }).passthrough(),
 }).strict();

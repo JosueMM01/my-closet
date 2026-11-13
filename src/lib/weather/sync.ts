@@ -60,7 +60,7 @@ export async function refreshWeather(userId: string, city: WeatherCity, date: st
       minimumTemperature: body.daily.temperature_2m_min[0],
       averageTemperature: body.daily.temperature_2m_mean[0],
       maximumTemperature: body.daily.temperature_2m_max[0],
-      precipitationProbability: body.daily.precipitation_probability_max[0],
+      precipitationProbability: body.daily.precipitation_probability_max[0] ?? 0,
     });
     await setDailyWeather(userId, weather);
   })();
