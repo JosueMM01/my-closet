@@ -8,15 +8,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const responseSchema = z.object({
-  results: z.array(z.object({
-    id: z.number().int(),
-    name: z.string(),
-    admin1: z.string().optional(),
-    country: z.string(),
-    latitude: z.number(),
-    longitude: z.number(),
-    timezone: z.string(),
-  })).default([]),
+  results: z.array(z.unknown()).default([]),
 }).passthrough();
 
 export async function GET(request: Request) {
