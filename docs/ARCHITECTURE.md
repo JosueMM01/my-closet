@@ -98,6 +98,9 @@ respetando referencias ajenas, se sigue en 5C.
 `recommendOutfits()` es pura y determinista. Lee prendas, conjuntos y calendario
 locales, usa una semilla y contexto manual validado, y devuelve hasta tres
 sugerencias explicadas. El contexto vive en KV por usuario y no se sincroniza.
+Cuando hay ciudad configurada, las sugerencias consultan de forma gratuita la API
+pública de Open-Meteo (`/api/weather/cities` y `/api/weather/forecast`) y
+guardan el pronóstico diario en Dexie ligado a ciudad y fecha local (`src/lib/weather/`).
 
 ## Servidor y límites
 
