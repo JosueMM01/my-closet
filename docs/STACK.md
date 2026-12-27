@@ -8,7 +8,7 @@ y `pnpm-lock.yaml`; este documento resume sus funciones y entornos.
 | Área | Tecnología | Versión fijada o familia |
 |---|---|---|
 | Runtime | Node.js LTS | 24.13.0 en archivos de versión y CI; engines >=24.13.0 |
-| Gestor de paquetes | pnpm | 12.14.0, resuelta desde el tag estable latest y fijada en packageManager |
+| Gestor de paquetes | pnpm | 12.30.1, resuelta desde el tag estable latest y fijada en packageManager |
 | Framework | Next.js App Router | 16.3.1 |
 | Interfaz | React / React DOM | 19.2.8 |
 | Lenguaje | TypeScript estricto | 5.9.3 |
