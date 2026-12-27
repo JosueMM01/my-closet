@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { googleInvitationStartSchema, googleInvitationStartResponseSchema } from '@/lib/domain/validation';
+import { parseReturnPath } from '@/lib/domain/return-path';
 import { buildGoogleAuthorizationUrl, createGoogleOAuthValues } from '@/server/auth/google';
 import { setGoogleFlowCookies } from '@/server/auth/google-flow';
 import { getSessionUser } from '@/server/auth/session';
@@ -12,10 +13,12 @@ import { inspectInvitationToken } from '@/server/repositories/invitations-reposi
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const safeReturnPathSchema = z
-  .string()
-  .max(512)
-  .refine((value) => value.startsWith('/') && !value.startsWith('//') && !value.includes('\\'));
+const safeReturnPathSchema = z.string().transform((value, context) => {
+  const path = parseReturnPath(value);
+  if (path !== null) return path;
+  context.addIssue({ code: 'custom', message: 'Ruta de retorno no válida' });
+  return z.NEVER;
+});
 
 const startQuerySchema = z.object({
   intent: z.enum(['login', 'link', 'photo']),
