@@ -59,6 +59,14 @@ export interface Outfit extends SyncEntity {
   slots: OutfitSlot[];
 }
 
+/** Única información de una prenda visible mediante su enlace público. */
+export type PublicGarment = Pick<Garment, 'name' | 'category' | 'colors' | 'brand'>;
+
+/** Única información de un conjunto visible mediante su enlace público. */
+export interface PublicOutfit extends Pick<Outfit, 'name'> {
+  slots: Pick<OutfitSlot, 'category'>[];
+}
+
 export interface CalendarEntry extends SyncEntity {
   userId: string;
   /** Fecha planificada YYYY-MM-DD. */
