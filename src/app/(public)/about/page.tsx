@@ -40,7 +40,11 @@ export default function AboutPage() {
         Consulta la política de privacidad antes de subir fotografías: quien conozca su URL de entrega
         puede verlas, aunque las pantallas de tu armario requieran una cuenta autorizada.
       </p>
-      <Link href="/login" prefetch={false} className="mt-8 inline-flex min-h-12 items-center rounded-full bg-primary px-7 font-semibold text-white hover:bg-primary-hover">Entrar a My Closet</Link>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link href="/login" prefetch={false} className="inline-flex min-h-12 items-center rounded-full bg-primary px-7 font-semibold text-white hover:bg-primary-hover">Entrar a My Closet</Link>
+        <Link href="/demo" prefetch={false} className="inline-flex min-h-12 items-center rounded-full border border-primary px-7 font-semibold text-primary hover:bg-primary-soft">Ver demostración</Link>
+      </div>
+      <p className="mt-4 text-sm leading-6 text-text-secondary">La demostración usa datos de ejemplo, no necesita cuenta y no guarda los cambios.</p>
       <p className="mt-4 text-sm leading-6 text-text-secondary">¿Tienes una invitación? Utiliza el enlace que recibiste. El registro público está deshabilitado.</p>
     </>
   );

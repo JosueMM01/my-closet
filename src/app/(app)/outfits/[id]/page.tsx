@@ -68,7 +68,7 @@ export default function OutfitDetailPage() {
 
   if (!profile) return null;
   if (data === null || data === undefined) {
-    return <div className="card-surface mx-auto h-96 max-w-xl animate-pulse" aria-label="Cargando" />;
+    return <div className="card-surface mx-auto h-96 max-w-xl animate-pulse tablet:max-w-2xl desktop:max-w-5xl" aria-label="Cargando" />;
   }
   if (!outfit || outfit.deletedAt) {
     return (
@@ -130,7 +130,7 @@ export default function OutfitDetailPage() {
   }
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-xl tablet:max-w-2xl desktop:max-w-5xl">
       <StatusToast message={shareStatus} onDismiss={dismissShareStatus} />
       <div className="mb-4 flex items-center justify-between">
         <button
@@ -163,8 +163,11 @@ export default function OutfitDetailPage() {
         </div>
       </div>
 
-      <div className="card-surface space-y-5 p-5" data-testid="outfit-detail">
-        <div>
+      <div
+        className="card-surface space-y-5 p-5 desktop:grid desktop:grid-cols-[minmax(0,1fr)_18rem] desktop:items-start desktop:gap-6 desktop:space-y-0 desktop:p-6"
+        data-testid="outfit-detail"
+      >
+        <div className="desktop:col-span-2">
           {editing ? (
             <div className="flex gap-2">
               <TextInput
@@ -207,16 +210,16 @@ export default function OutfitDetailPage() {
         </div>
 
         {/* Composición: filas apiladas */}
-        <div className="space-y-3">
+        <div className="space-y-3 tablet:grid tablet:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] tablet:gap-3 tablet:space-y-0">
           {outfit.slots.map((slot, index) => {
             const garment = allGarments.find((g) => g.id === slot.garmentId);
             const candidates = byCategory.get(slot.category) ?? [];
             return (
-              <div key={`${slot.category}-${index}`} className="flex items-center gap-3 rounded-xl bg-surface-alt/60 p-3">
+              <div key={`${slot.category}-${index}`} className="flex items-center gap-3 rounded-xl bg-surface-alt/60 p-3 tablet:flex-wrap tablet:content-start">
                 <GarmentPhoto
                   imageId={garment?.photoId ?? null}
                   alt={garment?.name ?? slot.category}
-                  className="h-20 w-20 shrink-0 bg-surface object-cover"
+                  className="h-20 w-20 shrink-0 bg-surface object-cover tablet:h-56 tablet:w-full tablet:object-contain tablet:p-2"
                   iconSize={22}
                 />
                 <div className="min-w-0 flex-1">
@@ -262,8 +265,8 @@ export default function OutfitDetailPage() {
         </div>
 
         {/* Programar */}
-        <div className="flex items-end gap-2">
-          <div className="flex-1">
+        <div className="flex items-end gap-2 desktop:sticky desktop:top-6 desktop:flex-col desktop:items-stretch">
+          <div className="flex-1 desktop:flex-none">
             <Field label="Programar en fecha">
               <TextInput
                 type="date"

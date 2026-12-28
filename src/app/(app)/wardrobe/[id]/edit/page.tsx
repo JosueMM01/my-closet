@@ -19,7 +19,7 @@ export default function EditGarmentPage() {
 
   if (!profile) return null;
   if (garment === undefined) {
-    return <div className="card-surface mx-auto h-96 max-w-xl animate-pulse" aria-label="Cargando" />;
+    return <div className="card-surface mx-auto h-96 max-w-xl animate-pulse tablet:max-w-2xl desktop:max-w-5xl" aria-label="Cargando" />;
   }
   if (!garment || garment.deletedAt) {
     return (
@@ -30,7 +30,7 @@ export default function EditGarmentPage() {
   }
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-xl tablet:max-w-2xl desktop:max-w-5xl">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="font-heading text-2xl">Editar prenda</h1>
         <button

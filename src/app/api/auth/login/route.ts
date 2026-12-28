@@ -4,9 +4,12 @@ import { guardRateLimit, requestRateLimitIdentity } from '@/server/auth/rate-lim
 import { createSession } from '@/server/auth/session';
 import { invalidBody, jsonError, jsonOk, requireSameOrigin } from '@/server/http';
 import { findUserByEmail } from '@/server/repositories/users-repository';
-import { guardTurnstile } from '@/server/auth/turnstile';
+import { guardTurnstile, turnstileConfiguration } from '@/server/auth/turnstile';
 
 export const runtime = 'nodejs';
+
+const ACCOUNT_ATTEMPT_LIMIT = 30;
+const ACCOUNT_ATTEMPT_WINDOW_MS = 15 * 60_000;
 
 export async function POST(request: Request) {
   const originError = requireSameOrigin(request);
@@ -20,11 +23,22 @@ export async function POST(request: Request) {
   const ip = requestRateLimitIdentity(request);
   const ipLimited = await guardRateLimit(`login-ip:${ip}`, 30);
   if (ipLimited) return ipLimited;
-  const limited = await guardRateLimit(`login:${ip}:${parsed.data.email.toLowerCase()}`, 5);
+  const email = parsed.data.email.toLowerCase();
+  const limited = await guardRateLimit(`login:${ip}:${email}`, 5);
   if (limited) return limited;
 
   const challengeError = await guardTurnstile(parsed.data.turnstileToken, 'login');
   if (challengeError) return challengeError;
+
+  // Límite por cuenta contra intentos repartidos entre muchas IP. Solo se aplica
+  // con Turnstile activo: sin él, cualquiera podría agotarlo con un script y
+  // dejar a otra persona sin acceso por contraseña.
+  if (turnstileConfiguration().enabled) {
+    const accountLimited = await guardRateLimit(
+      `login-account:${email}`, ACCOUNT_ATTEMPT_LIMIT, ACCOUNT_ATTEMPT_WINDOW_MS,
+    );
+    if (accountLimited) return accountLimited;
+  }
 
   const user = await findUserByEmail(parsed.data.email);
   const valid = user ? await verifyPassword(parsed.data.password, user.passwordHash) : false;

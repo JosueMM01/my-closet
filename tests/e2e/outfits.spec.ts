@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createGarment, registerAndLogin, waitForHydration } from './helpers';
+import { createGarment, localDate, registerAndLogin, waitForHydration } from './helpers';
 
 test.describe('Conjuntos y calendario', () => {
   test('genera y guarda una sugerencia sin conexión', async ({ page, context }, testInfo) => {
@@ -63,7 +63,7 @@ test.describe('Conjuntos y calendario', () => {
   test('programar un conjunto crea una entrada de calendario', async ({ page }) => {
     await registerAndLogin(page);
     await createGarment(page, 'Vestido floral', 'Vestidos');
-    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const tomorrow = await localDate(page, 1);
     await page.goto(`/outfits/new?date=${tomorrow}`);
     await waitForHydration(page);
     await page.getByLabel('Nombre', { exact: false }).fill('Boda');
@@ -75,8 +75,7 @@ test.describe('Conjuntos y calendario', () => {
     await page.goto('/calendar');
     await waitForHydration(page);
     // Si mañana cae en el mes siguiente, navegar antes de elegir el día.
-    const tomorrowDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    if (tomorrowDate.getMonth() !== new Date().getMonth()) {
+    if (tomorrow.slice(0, 7) !== (await localDate(page)).slice(0, 7)) {
       await page.getByRole('button', { name: 'Mes siguiente' }).click();
     }
     await page.locator(`[data-testid="calendar-day"][data-date="${tomorrow}"]`).click();
@@ -90,7 +89,7 @@ test.describe('Conjuntos y calendario', () => {
     await waitForHydration(page);
     await page.getByLabel('Nombre', { exact: false }).fill('Finde');
     await page.getByRole('button', { name: 'Abrigos' }).first().click();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = await localDate(page);
     await page.getByLabel('Programar en el calendario', { exact: false }).fill(today);
     await page.getByTestId('save-outfit').click();
     await expect(page.getByTestId('outfit-name')).toContainText('Finde');
@@ -108,7 +107,7 @@ test.describe('Conjuntos y calendario', () => {
     await waitForHydration(page);
     await page.getByLabel('Nombre', { exact: false }).fill('Cena');
     await page.getByRole('button', { name: 'Partes de abajo' }).first().click();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = await localDate(page);
     await page.getByLabel('Programar en el calendario', { exact: false }).fill(today);
     await page.getByTestId('save-outfit').click();
     await expect(page.getByTestId('outfit-name')).toContainText('Cena');

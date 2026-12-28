@@ -1,7 +1,7 @@
 /**
  * Repositorio de sincronización compartido por SQLite y PostgreSQL.
  */
-import { and, asc, eq, gt, gte, getTableColumns, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, getTableColumns, isNull, lte, or, sql } from 'drizzle-orm';
 import { resolveConflict } from '@/lib/domain/conflict';
 import {
   syncPullCursorPayloadSchema,
@@ -12,6 +12,8 @@ import type {
   Garment,
   ImageRecord,
   Outfit,
+  PublicGarment,
+  PublicOutfit,
   WardrobeShare,
 } from '@/lib/domain/types';
 import { getServerDB, pgSchema, sqliteSchema } from '@/server/db';
@@ -790,55 +792,61 @@ export async function pullAll(
 
 // --- Lecturas públicas (shareableId) ----------------------------------------
 
-export async function getPublicGarment(shareableId: string): Promise<Garment | null> {
+export async function getPublicGarment(shareableId: string): Promise<PublicGarment | null> {
   const db = await getServerDB();
   const rows = db.dialect === 'postgres'
     ? await db.postgres
-        .select()
+        .select({
+          name: pgSchema.garments.name,
+          category: pgSchema.garments.category,
+          colors: pgSchema.garments.colors,
+          brand: pgSchema.garments.brand,
+        })
         .from(pgSchema.garments)
-        .where(eq(pgSchema.garments.shareableId, shareableId))
+        .where(and(
+          eq(pgSchema.garments.shareableId, shareableId),
+          isNull(pgSchema.garments.deletedAt),
+        ))
         .limit(1)
     : await db.sqlite
-        .select()
+        .select({
+          name: sqliteSchema.garments.name,
+          category: sqliteSchema.garments.category,
+          colors: sqliteSchema.garments.colors,
+          brand: sqliteSchema.garments.brand,
+        })
         .from(sqliteSchema.garments)
-        .where(eq(sqliteSchema.garments.shareableId, shareableId))
+        .where(and(
+          eq(sqliteSchema.garments.shareableId, shareableId),
+          isNull(sqliteSchema.garments.deletedAt),
+        ))
         .limit(1);
   const row = rows[0];
-  if (!row || row.deletedAt) return null;
-  return fromGarmentRow(row);
+  if (!row) return null;
+  return { ...row, colors: JSON.parse(row.colors) as string[] };
 }
 
-export async function getPublicOutfit(shareableId: string): Promise<Outfit | null> {
+export async function getPublicOutfit(shareableId: string): Promise<PublicOutfit | null> {
   const db = await getServerDB();
   const rows = db.dialect === 'postgres'
     ? await db.postgres
-        .select()
+        .select({ name: pgSchema.outfits.name, slots: pgSchema.outfits.slots })
         .from(pgSchema.outfits)
-        .where(eq(pgSchema.outfits.shareableId, shareableId))
+        .where(and(
+          eq(pgSchema.outfits.shareableId, shareableId),
+          isNull(pgSchema.outfits.deletedAt),
+        ))
         .limit(1)
     : await db.sqlite
-        .select()
+        .select({ name: sqliteSchema.outfits.name, slots: sqliteSchema.outfits.slots })
         .from(sqliteSchema.outfits)
-        .where(eq(sqliteSchema.outfits.shareableId, shareableId))
+        .where(and(
+          eq(sqliteSchema.outfits.shareableId, shareableId),
+          isNull(sqliteSchema.outfits.deletedAt),
+        ))
         .limit(1);
   const row = rows[0];
-  if (!row || row.deletedAt) return null;
-  return fromOutfitRow(row);
-}
-
-/** Prendas de un outfit público (para renderizar el share con miniaturas). */
-export async function getPublicOutfitGarments(outfit: Outfit): Promise<Garment[]> {
-  const ids = outfit.slots.map((s) => s.garmentId).filter((id): id is string => Boolean(id));
-  if (ids.length === 0) return [];
-  const db = await getServerDB();
-  const rows = db.dialect === 'postgres'
-    ? await db.postgres
-        .select()
-        .from(pgSchema.garments)
-        .where(inArray(pgSchema.garments.id, ids))
-    : await db.sqlite
-        .select()
-        .from(sqliteSchema.garments)
-        .where(inArray(sqliteSchema.garments.id, ids));
-  return rows.filter((row) => !row.deletedAt).map(fromGarmentRow);
+  if (!row) return null;
+  const slots = JSON.parse(row.slots) as Outfit['slots'];
+  return { name: row.name, slots: slots.map(({ category }) => ({ category })) };
 }
