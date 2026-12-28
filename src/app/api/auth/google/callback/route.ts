@@ -201,9 +201,7 @@ export async function GET(request: Request): Promise<Response> {
       await createSession(subjectOwner.user.id);
       return redirectTo(
         request,
-        returnTo?.startsWith('/') && !returnTo.startsWith('//') && !returnTo.includes('\\')
-          ? returnTo
-          : '/',
+        parseReturnPath(returnTo) ?? '/',
         config.appUrl,
       );
     }
