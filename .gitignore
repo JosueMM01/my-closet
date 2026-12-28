@@ -57,3 +57,6 @@ next-env.d.ts
 !/docs/PHASES.md
 !/docs/ARCHITECTURE.md
 !/docs/STACK.md
+
+# Local agent skill caches
+/.agents/
