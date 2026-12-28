@@ -9,6 +9,7 @@ import { GoogleIcon } from '@/components/google-icon';
 import { useSession } from '@/components/providers';
 import { LegalLinks } from '@/components/legal-links';
 import { googleFailureMessage } from '@/lib/auth/google-feedback';
+import { parseReturnPath } from '@/lib/domain/return-path';
 import { loginSchema, sessionResponseSchema } from '@/lib/domain/validation';
 import { TurnstileChallenge } from '@/components/turnstile-challenge';
 
@@ -28,10 +29,7 @@ export default function LoginPage() {
     challenge !== null && (!challenge.enabled || Boolean(challengeToken));
 
   function safeReturnPath(): string {
-    const requested = new URL(window.location.href).searchParams.get('next');
-    return requested?.startsWith('/') && !requested.startsWith('//') && !requested.includes('\\')
-      ? requested
-      : '/';
+    return parseReturnPath(new URL(window.location.href).searchParams.get('next')) ?? '/';
   }
 
   useEffect(() => {

@@ -28,7 +28,7 @@ UI ──► IndexedDB (fuente primaria) ──► sync engine (outbox) ──�
 ## Requisitos
 
 - **Node.js 24 LTS** (`.nvmrc` y `.node-version` fijan `24.13.0`)
-- **pnpm 12.14.0**, fijado en `packageManager` (`corepack pnpm` o `npx -y pnpm@12.14.0 …`)
+- **pnpm 12.30.1**, fijado en `packageManager` (`corepack pnpm` o `npx -y pnpm@12.30.1 …`)
 
 ## Puesta en marcha
 

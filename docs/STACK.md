@@ -1,6 +1,6 @@
 # Stack de My Closet
 
-Actualización: 2026-10-18. Las versiones ejecutables están en `package.json`
+Actualización: 2026-12-27. Las versiones ejecutables están en `package.json`
 y `pnpm-lock.yaml`; este documento resume sus funciones y entornos.
 
 ## Tecnologías
@@ -8,21 +8,21 @@ y `pnpm-lock.yaml`; este documento resume sus funciones y entornos.
 | Área | Tecnología | Versión fijada o familia |
 |---|---|---|
 | Runtime | Node.js LTS | 24.13.0 en archivos de versión y CI; engines >=24.13.0 |
-| Gestor de paquetes | pnpm | 12.14.0, resuelta desde el tag estable latest y fijada en packageManager |
-| Framework | Next.js App Router | 16.3.1 |
-| Interfaz | React / React DOM | 19.2.8 |
+| Gestor de paquetes | pnpm | 12.30.1, resuelta desde el tag estable latest y fijada en packageManager |
+| Framework | Next.js App Router | 16.5.3 |
+| Interfaz | React / React DOM | 19.3.1 |
 | Lenguaje | TypeScript estricto | 5.9.3 |
 | Estilos | Tailwind CSS | 4.x |
-| Base y migraciones | Drizzle ORM / Drizzle Kit | 0.45.2 / 0.31.10 |
+| Base y migraciones | Drizzle ORM / Drizzle Kit | 0.45.4 / 0.31.11 |
 | PostgreSQL | Neon / postgres.js | PostgreSQL 18 en producción / 3.4.9 |
-| Base aislada | better-sqlite3 | 13.0.3 |
-| Offline | Dexie / dexie-react-hooks | 4.4.5 / 4.4.0 |
-| Validación | Zod | 4.4.3 |
-| OAuth y criptografía JOSE | jose | 6.2.9 |
-| Correo | Nodemailer | 9.0.5 |
+| Base aislada | better-sqlite3 | 13.2.0 |
+| Offline | Dexie / dexie-react-hooks | 4.4.7 / 4.4.0 |
+| Validación | Zod | 4.6.7 |
+| OAuth y criptografía JOSE | jose | 6.3.1 |
+| Correo | Nodemailer | 10.6.11 |
 | Eliminación de fondo | IMG.LY background-removal | 1.7.0 |
 | Inferencia en navegador | ONNX Runtime Web | 1.21.0 |
-| Pruebas unitarias e integración | Vitest | 4.1.10 |
+| Pruebas unitarias e integración | Vitest | 4.1.12 |
 | E2E | Playwright | 1.62.1 |
 
 La versión de pnpm se fija de forma exacta para evitar cambios de herramienta
