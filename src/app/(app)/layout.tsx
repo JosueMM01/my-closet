@@ -12,7 +12,7 @@ import clsx from 'clsx';
 import { AppProviders, useSession } from '@/components/providers';
 import { ServiceWorkerRegister } from '@/components/sw-register';
 import { CalendarIcon, HangerIcon, PlusIcon, UserIcon, HomeIcon } from '@/components/icons';
-import { SyncBadge } from '@/components/ui';
+import { SyncBadge } from '@/components/sync-badge';
 import { OfflineRouteCache } from '@/components/offline-route-cache';
 
 const DOCK_ITEMS = [
