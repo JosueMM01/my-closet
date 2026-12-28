@@ -328,8 +328,8 @@ Después de estabilizar la entrega, evaluar una demo pública separada con diez
 prendas sintéticas, fotos optimizadas, calendario y clima de ejemplo. No abrir
 el registro real ni usar datos de usuarios para la demo. La distribución de
 categorías se confirmará al diseñarla. El clima con Open-Meteo ya está integrado
-(fila 7); antes de publicarlo, revisar sus condiciones de uso no comercial y
-atribución. Priorizar reglas deterministas para ropa según temperatura, lluvia y
+(fila 7); sus condiciones se revisaron el 2026-12-27 (uso no comercial con
+atribución; un uso comercial requeriría un plan de pago). Priorizar reglas deterministas para ropa según temperatura, lluvia y
 viento. Los modelos pequeños siguen siendo una propuesta posterior: MiniLM
 cuantizado (aprox. 23 MB, Apache-2.0) es solo un candidato para búsqueda de
 texto, sujeto a mediciones y validación de español. El cambio de modelo de

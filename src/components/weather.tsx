@@ -59,7 +59,13 @@ export function WeatherCard({ userId, compact = false, onWeather }: { userId: st
       compact={compact}
       eyebrow={`Clima · ${cityName}`}
       label={`Clima en ${cityName}`}
-      footnote={weather ? `Promedio del día ${Math.round(weather.averageTemperature)}° · guardado para hoy` : offline ? 'Sin conexión y todavía no hay datos de hoy.' : error ? 'No se pudo consultar el clima. Intenta más tarde.' : 'Consultando el pronóstico…'}
+      footnote={weather ? (
+        <>
+          {`Promedio del día ${Math.round(weather.averageTemperature)}° · guardado para hoy`}{' '}
+          {/* La licencia CC BY 4.0 de Open-Meteo pide el enlace junto a sus datos. */}
+          <a href="https://open-meteo.com/" className="whitespace-nowrap underline" target="_blank" rel="noreferrer">Open-Meteo</a>
+        </>
+      ) : offline ? 'Sin conexión y todavía no hay datos de hoy.' : error ? 'No se pudo consultar el clima. Intenta más tarde.' : 'Consultando el pronóstico…'}
     />
   );
 }

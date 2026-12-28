@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { DailyWeather } from '@/lib/weather/types';
 
 function weatherLabel(code: number): string {
@@ -22,7 +23,7 @@ export function WeatherPanel({
   weather: DailyWeather | null;
   eyebrow: string;
   label: string;
-  footnote: string;
+  footnote: ReactNode;
   compact?: boolean;
 }) {
   return (

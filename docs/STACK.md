@@ -88,5 +88,11 @@ Se descargan para desarrollo local y no son necesarias en producción.
 | `blouse-beige.jpg` | `photo-1564257631407-4deb1f99d992` |
 | `trench-coat.jpg` | `photo-1591047139829-d91aecb6caea` |
 
+El pronóstico procede de Open-Meteo: su plan gratuito es solo para uso no
+comercial, por debajo de 10.000 llamadas al día, y los datos tienen licencia
+[CC BY 4.0](https://open-meteo.com/en/licence), que pide un enlace de atribución
+junto a ellos. Las IP compartidas de proveedores como Vercel pueden limitarse
+antes ([términos](https://open-meteo.com/en/terms), revisados el 2026-12-27).
+
 Los iconos de la app son obra propia, generados por `scripts/generate-icons.mjs`
 a partir de `public/icon.svg`.

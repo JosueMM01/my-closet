@@ -117,6 +117,14 @@ test.describe('Clima y bloqueo de scroll en modales', () => {
     await expect(page.getByText('Clima · Guadalajara')).toBeVisible();
     await expect(page.getByText('19°')).toBeVisible();
     await expect(page.getByText('75%')).toBeVisible();
+    // Atribución exigida por la licencia de Open-Meteo, junto a sus datos.
+    const attribution = page
+      .getByRole('region', { name: 'Clima en Guadalajara' })
+      .getByRole('link', { name: 'Open-Meteo', exact: true });
+    await expect(attribution).toBeVisible();
+    await expect(attribution).toHaveAttribute('href', 'https://open-meteo.com/');
+    await expect(attribution).toHaveAttribute('target', '_blank');
+    await expect(attribution).toHaveAttribute('rel', 'noreferrer');
     const rainToggle = page.getByRole('button', { name: 'Clima' });
     await expect(rainToggle).toHaveAttribute('aria-pressed', 'true');
     await expect(rainToggle).toHaveText('Puede llover');
