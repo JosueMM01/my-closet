@@ -206,7 +206,7 @@ export const localProfileSchema = accountProfileSchema
 export const authResponseSchema = z.object({ profile: accountProfileSchema });
 
 export const sessionResponseSchema = z.discriminatedUnion('authenticated', [
-  z.object({ authenticated: z.literal(false) }),
+  z.object({ authenticated: z.literal(false), accountDeleted: z.literal(true).optional() }),
   z.object({ authenticated: z.literal(true), profile: accountProfileSchema }),
 ]);
 

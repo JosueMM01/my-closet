@@ -3,8 +3,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { inArray } from 'drizzle-orm';
 import { createServerDB, pgSchema, type ServerDB } from '@/server/db';
 import { parseServerEnv } from '@/server/env';
+import type { Garment } from '@/lib/domain/types';
 import { credentialFingerprint } from '@/server/repositories/email-change-repository';
-import { claimImageDeletionJob, deleteOwnAccount, deleteDisabledAccountForAdmin, deletionDigest, finishImageDeletionJob, saveDeletionProof, validDeletionProof } from '@/server/repositories/account-deletion-repository';
+import { upsertGarment } from '@/server/repositories/sync-repository';
+import { claimImageDeletionJob, deleteOwnAccount, deleteDisabledAccountForAdmin, deletionDigest, finishImageDeletionJob, ORPHAN_IMAGE_GRACE_MS, saveDeletionProof, validDeletionProof } from '@/server/repositories/account-deletion-repository';
 
 type Database = Extract<ServerDB, { dialect: 'postgres' }>;
 let first: Database;
@@ -155,5 +157,163 @@ suite('baja PostgreSQL en base sintética aislada', { timeout: 30_000 }, () => {
     expect(await validDeletionProof(target.userId, token, target.sessionHash, second)).toBe(true);
     await deleteOwnAccount({ ...target, credentialHash: undefined, googleProof: token }, second);
     expect(await validDeletionProof(target.userId, token, target.sessionHash, first)).toBe(false);
+  });
+
+  function synced(userId: string, photoId: string | null): Garment {
+    const now = new Date().toISOString();
+    return { id: randomUUID(), userId, shareableId: randomUUID(), name: null, category: 'tops', colors: [],
+      brand: null, size: null, notes: null, washingInstructions: null, dateAcquired: null, archived: false,
+      favorite: false, photoId, createdAt: now, updatedAt: now, version: 1, deletedAt: null, syncStatus: 'pending' };
+  }
+  const edit = (entity: Garment, changes: Partial<Garment>): Garment =>
+    ({ ...entity, version: entity.version + 1, updatedAt: new Date().toISOString(), ...changes });
+  const tombstone = (entity: Garment) => edit(entity, { deletedAt: new Date().toISOString() });
+  async function save(userId: string, entity: Garment, database: Database = first) {
+    const outcome = await upsertGarment(userId, entity, database);
+    if (outcome.status !== 'applied') throw new Error('Se esperaba una escritura aplicada');
+    return outcome.entity;
+  }
+  async function jobsFor(...ids: string[]) {
+    const rows = await first.postgres.select().from(pgSchema.imageDeletionJobs)
+      .where(inArray(pgSchema.imageDeletionJobs.imageId, ids));
+    return rows.map(row => ({ imageId: row.imageId, state: row.state, attempts: row.attempts, key: row.storageKey }));
+  }
+  async function scheduleFor(id: string) {
+    const rows = await first.postgres.select().from(pgSchema.imageDeletionJobs)
+      .where(inArray(pgSchema.imageDeletionJobs.imageId, [id]));
+    return rows.map(row => ({ state: row.state, nextAttemptAt: row.nextAttemptAt, createdAt: row.createdAt }));
+  }
+  /** Da por cumplido el margen (o la revisión diaria) del trabajo en espera. */
+  async function endWait(id: string) {
+    await first.raw`UPDATE image_deletion_jobs SET next_attempt_at='2000-01-01T00:00:00.000Z'
+      WHERE image_id=${id} AND state IN ('PENDING','SHARED')`;
+  }
+  /** Prenda eliminada cuya foto queda esperando el margen. */
+  async function orphan(userId: string) {
+    const photo = await image(userId);
+    await save(userId, tombstone(await save(userId, synced(userId, photo))));
+    return photo;
+  }
+
+  it('encola una sola vez la foto de una prenda eliminada', async () => {
+    const { userId } = await account(); const photo = await image(userId);
+    const entity = await save(userId, synced(userId, photo));
+    const removed = tombstone(entity);
+    await save(userId, removed);
+    expect(await upsertGarment(userId, removed, second)).toMatchObject({ status: 'conflict' });
+    expect(await jobsFor(photo)).toEqual([{ imageId: photo, state: 'PENDING', attempts: 0, key: photo }]);
+    await endWait(photo);
+    expect(await claimImageDeletionJob(photo, second)).toMatchObject({ image_id: photo, storage_key: photo });
+    await finishImageDeletionJob(photo, second);
+    expect(await jobsFor(photo)).toMatchObject([{ state: 'DONE' }]);
+  });
+  it('conserva la foto de un clon hasta eliminar la última prenda', async () => {
+    const { userId } = await account(); const photo = await image(userId);
+    const original = await save(userId, synced(userId, photo));
+    const clone = await save(userId, synced(userId, photo));
+    await save(userId, tombstone(original));
+    expect(await jobsFor(photo)).toEqual([]);
+    await save(userId, tombstone(clone));
+    expect(await jobsFor(photo)).toHaveLength(1);
+  });
+  it('no encola la foto de perfil ni la de otra cuenta', async () => {
+    const { userId } = await account(); const other = await account();
+    const profile = await image(userId); const foreign = await image(other.userId);
+    await first.raw`UPDATE users SET profile_image_id=${profile} WHERE id=${userId}`;
+    for (const photo of [profile, foreign]) {
+      const entity = await save(userId, synced(userId, photo));
+      await save(userId, tombstone(entity));
+    }
+    expect(await jobsFor(profile, foreign)).toEqual([]);
+  });
+  it('encola la foto reemplazada solo cuando queda sin uso', async () => {
+    const { userId } = await account();
+    const alone = await image(userId); const shared = await image(userId); const next = await image(userId);
+    const a = await save(userId, synced(userId, alone));
+    const b = await save(userId, synced(userId, shared));
+    await save(userId, synced(userId, shared));
+    await save(userId, edit(a, { photoId: next }));
+    await save(userId, edit(b, { photoId: null }));
+    expect(await jobsFor(alone, shared, next)).toMatchObject([{ imageId: alone, state: 'PENDING' }]);
+  });
+  it('queda SHARED si reaparece una referencia antes de la limpieza', async () => {
+    const { userId } = await account(); const photo = await image(userId);
+    const entity = await save(userId, synced(userId, photo));
+    await save(userId, tombstone(entity));
+    await save(userId, synced(userId, photo), second);
+    await endWait(photo);
+    expect(await claimImageDeletionJob(photo, first)).toBeNull();
+    expect(await jobsFor(photo)).toMatchObject([{ state: 'SHARED' }]);
+  });
+  it('acepta escrituras tardías sin foto cuando la imagen ya se limpió', async () => {
+    const { userId } = await account(); const photo = await image(userId);
+    const entity = await save(userId, synced(userId, photo));
+    const removed = await save(userId, tombstone(entity));
+    await endWait(photo);
+    await claimImageDeletionJob(photo, first);
+    await finishImageDeletionJob(photo, first);
+    expect(await save(userId, tombstone(removed), second)).toMatchObject({ photoId: null });
+    expect(await save(userId, edit(entity, { version: 9 }), second)).toMatchObject({ photoId: null });
+    expect(await save(userId, synced(userId, photo), second)).toMatchObject({ photoId: null });
+    const rows = await first.raw`SELECT photo_id FROM garments WHERE user_id=${userId}`;
+    expect(rows.map(row => row.photo_id)).toEqual([null, null]);
+  });
+  it('dos bajas concurrentes de prenda y clon terminan con un único trabajo', async () => {
+    const { userId } = await account();
+    // Varias rondas: un solo intento puede no solaparse.
+    for (let round = 0; round < 5; round++) {
+      const photo = await image(userId);
+      const original = await save(userId, synced(userId, photo));
+      const clone = await save(userId, synced(userId, photo));
+      await Promise.all([save(userId, tombstone(original), first), save(userId, tombstone(clone), second)]);
+      expect(await jobsFor(photo)).toHaveLength(1);
+    }
+  });
+
+  it('no permite reclamar la foto huérfana antes de 7 días', async () => {
+    const { userId } = await account(); const photo = await orphan(userId);
+    const [job] = await scheduleFor(photo);
+    expect(Date.parse(job!.nextAttemptAt) - Date.parse(job!.createdAt)).toBe(ORPHAN_IMAGE_GRACE_MS);
+    expect(await claimImageDeletionJob(photo, second)).toBeNull();
+    expect(await jobsFor(photo)).toMatchObject([{ state: 'PENDING', attempts: 0 }]);
+  });
+  it('reinicia el margen de un trabajo PENDING o SHARED sin duplicarlo', async () => {
+    const { userId } = await account();
+    for (const state of ['PENDING', 'SHARED']) {
+      const photo = await orphan(userId);
+      const [queued] = await scheduleFor(photo);
+      const clone = await save(userId, synced(userId, photo), second);
+      await endWait(photo);
+      if (state === 'SHARED') {
+        expect(await claimImageDeletionJob(photo, first)).toBeNull();
+        expect(await scheduleFor(photo)).toMatchObject([{ state: 'SHARED' }]);
+      }
+      const before = Date.now();
+      await save(userId, tombstone(clone));
+      const rows = await scheduleFor(photo);
+      expect(rows).toMatchObject([{ state, createdAt: queued!.createdAt }]);
+      expect(Date.parse(rows[0]!.nextAttemptAt)).toBeGreaterThanOrEqual(before + ORPHAN_IMAGE_GRACE_MS);
+    }
+  });
+  it('la baja de cuenta adelanta PENDING y SHARED sin tocar PROCESSING, DONE ni BLOCKED', async () => {
+    const target = await account();
+    const states = ['PENDING', 'SHARED', 'PROCESSING', 'DONE', 'BLOCKED'];
+    const queued: { photo: string; state: string; job: Awaited<ReturnType<typeof scheduleFor>>[number] }[] = [];
+    for (const state of states) {
+      const photo = await orphan(target.userId);
+      await first.raw`UPDATE image_deletion_jobs SET state=${state} WHERE image_id=${photo}`;
+      const [job] = await scheduleFor(photo);
+      queued.push({ photo, state, job: job! });
+    }
+    await deleteOwnAccount(target, first);
+    for (const { photo, state, job } of queued) {
+      const [after] = await scheduleFor(photo);
+      if (state === 'PENDING' || state === 'SHARED') {
+        expect(after).toMatchObject({ state, createdAt: job.createdAt });
+        expect(Date.parse(after!.nextAttemptAt)).toBeLessThanOrEqual(Date.now());
+      } else {
+        expect(after).toEqual(job);
+      }
+    }
   });
 });

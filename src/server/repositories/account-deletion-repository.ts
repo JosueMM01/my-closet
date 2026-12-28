@@ -142,13 +142,15 @@ function* removeAccountData(user: z.infer<typeof accountRow>, now: string, postg
     const unusableCredential = `deleted:${randomBytes(32).toString('hex')}`;
     // Lock image identities before publishing jobs; reference triggers use the same order.
     if (postgres) yield sql`SELECT id FROM images WHERE user_id=${user.id} ORDER BY id FOR UPDATE`;
+    // La baja es inmediata: también adelanta las fotos que ya esperaban el margen.
     const jobs = yield sql`INSERT INTO image_deletion_jobs (image_id, storage_provider, storage_key, remote_url, state, attempts, next_attempt_at, created_at)
       SELECT id, storage_provider, storage_key, remote_url, 'PENDING', 0, ${now}, ${now} FROM images WHERE user_id=${user.id}
-      ON CONFLICT(image_id) DO NOTHING RETURNING image_id`;
+      ON CONFLICT(image_id) DO UPDATE SET next_attempt_at=excluded.next_attempt_at
+        WHERE image_deletion_jobs.state IN ('PENDING','SHARED') RETURNING image_id`;
     yield sql`DELETE FROM account_invitations WHERE created_by=${user.id} OR accepted_by=${user.id} OR lower(email)=${user.email.toLowerCase()} RETURNING id`;
     yield sql`UPDATE wardrobe_shares SET deleted_at=${now}, updated_at=${now}, server_updated_at=${now}, version=version+1,
       grantee_email=NULL, grantee_id=CASE WHEN grantee_id=${user.id} THEN NULL ELSE grantee_id END,
-      invite_token=${randomBytes(32).toString('base64url')} || ':' || id
+      invite_token=${randomBytes(18).toString('base64url')} || ':' || id
       WHERE grantor_id=${user.id} OR grantee_id=${user.id} RETURNING id`;
     yield sql`DELETE FROM calendar_entries WHERE user_id=${user.id} RETURNING id`;
     yield sql`DELETE FROM outfits WHERE user_id=${user.id} RETURNING id`;
@@ -167,6 +169,29 @@ function* removeAccountData(user: z.infer<typeof accountRow>, now: string, postg
     return { ok: true, cleanupPending: jobs.length > 0 || authorizations.length > 0 };
 }
 
+/** Estados en los que los triggers rechazan cualquier referencia a la imagen. */
+export const UNAVAILABLE_IMAGE_STATES = ['PROCESSING', 'DONE', 'BLOCKED'] as const;
+
+/** Margen para que un clon creado sin conexión en otro dispositivo llegue a sincronizar. */
+export const ORPHAN_IMAGE_GRACE_MS = 7 * 86_400_000;
+
+/**
+ * Encola la foto solo si es del usuario (el id llega del cliente) y ya nadie la usa.
+ * Debe ejecutarse en la misma transacción que la escritura que la dejó huérfana.
+ */
+export function enqueueOrphanImageDeletionSql(imageId: string, userId: string, now: string): SQL {
+  const dueAt = new Date(Date.parse(now) + ORPHAN_IMAGE_GRACE_MS).toISOString();
+  return sql`INSERT INTO image_deletion_jobs (image_id, storage_provider, storage_key, remote_url, state, attempts, next_attempt_at, created_at)
+    SELECT i.id, i.storage_provider, i.storage_key, i.remote_url, 'PENDING', 0, ${dueAt}, ${now} FROM images i
+    WHERE i.id=${imageId} AND i.user_id=${userId}
+      AND NOT EXISTS (SELECT 1 FROM garments g WHERE g.photo_id=i.id AND g.deleted_at IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM users u WHERE u.profile_image_id=i.id)
+      AND NOT EXISTS (SELECT 1 FROM image_deletion_jobs j WHERE j.state IN ('PENDING','PROCESSING','SHARED')
+        AND j.image_id<>i.id AND j.storage_provider=i.storage_provider AND j.storage_key=i.storage_key)
+    ON CONFLICT(image_id) DO UPDATE SET next_attempt_at=excluded.next_attempt_at
+      WHERE image_deletion_jobs.state IN ('PENDING','SHARED') RETURNING image_id`;
+}
+
 const imageJobRow = z.object({ image_id: z.string(), storage_provider: z.enum(['local', 'cloudinary']), storage_key: z.string().nullable(), remote_url: z.string().nullable(), attempts: z.number().int() });
 export type ImageDeletionJob = z.infer<typeof imageJobRow>;
 
@@ -178,7 +203,8 @@ export async function claimImageDeletionJob(imageId: string, database?: ServerDB
     const result = imageJobRow.safeParse(raw);
     if (!result.success) return null;
     const job = result.data;
-    const references = yield sql`SELECT id FROM garments WHERE photo_id=${job.image_id}
+    // Las prendas eliminadas no retienen la foto; si no, nunca se borraría.
+    const references = yield sql`SELECT id FROM garments WHERE photo_id=${job.image_id} AND deleted_at IS NULL
       UNION ALL SELECT id FROM users WHERE profile_image_id=${job.image_id}
       UNION ALL SELECT i.id FROM images i WHERE i.id<>${job.image_id} AND NOT EXISTS(SELECT 1 FROM account_deletions d WHERE d.user_id=i.user_id)
         AND ((i.storage_provider=${job.storage_provider} AND i.storage_key=${job.storage_key}) OR (i.remote_url IS NOT NULL AND i.remote_url=${job.remote_url})) LIMIT 1`;

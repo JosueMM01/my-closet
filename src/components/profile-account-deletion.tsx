@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClientError, jsonBody, requestJSON } from '@/lib/api/client';
 import { accountDeletionInputSchema, accountDeletionResponseSchema, accountDeletionStatusSchema } from '@/lib/domain/validation';
-import { markAccountDeleted } from '@/lib/local/kv';
+import { leaveDeletedAccount } from '@/lib/local/account-removal';
 import { Button, Field, PasswordInput } from './ui';
 
 type DeletionStatus = ReturnType<typeof accountDeletionStatusSchema.parse>;
@@ -61,17 +61,6 @@ function DeletionDialog({ userId, status, online, onClose }: {
     onClose();
   };
 
-  const leaveDeletedAccount = async () => {
-    // Navigate before purging: unloading terminates in-flight sync/upload callbacks.
-    // getLocalProfile purges this account transactionally before the next app starts.
-    await markAccountDeleted(userId);
-    if ('BroadcastChannel' in window) {
-      const channel = new BroadcastChannel('my-closet-account');
-      channel.postMessage({ type: 'account-deleted', userId });
-      channel.close();
-    }
-    window.location.replace('/login?account=deleted');
-  };
   const confirm = async () => {
     if (busy || !online) return;
     setBusy(true);
@@ -83,7 +72,7 @@ function DeletionDialog({ userId, status, online, onClose }: {
         setDeleted(true);
         setPassword('');
       }
-      await leaveDeletedAccount();
+      await leaveDeletedAccount(userId);
     } catch (cause) {
       setError(cause instanceof ApiClientError ? cause.message : 'No se pudo completar la limpieza de este dispositivo. Reintenta.');
       setBusy(false);

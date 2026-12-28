@@ -1,6 +1,6 @@
 # Stack de My Closet
 
-Actualización: 2026-12-27. Las versiones ejecutables están en `package.json`
+Actualización: 2026-12-28. Las versiones ejecutables están en `package.json`
 y `pnpm-lock.yaml`; este documento resume sus funciones y entornos.
 
 ## Tecnologías
@@ -45,6 +45,23 @@ de cualquier migración. `.env.local` puede contener staging autorizado;
 Las credenciales pertenecen a los gestores de secretos y archivos ignorados.
 No publicar valores reales en documentación, fixtures o logs. No procesar
 imágenes en servidor ni conectar terceros en desarrollo sin autorización.
+
+## Limpieza de imágenes
+
+Comportamiento: [ARCHITECTURE.md](ARCHITECTURE.md#cola-de-borrado-de-imágenes).
+Configuración necesaria, sin aplicar ni validar todavía:
+
+| Dónde | Nombre | Valor |
+|---|---|---|
+| Vercel | `ACCOUNT_DELETION_REMOTE_CLEANUP_ENABLED` | `false` por defecto; `true` permite borrar en Cloudinary |
+| Vercel | `ACCOUNT_DELETION_WORKER_SECRET` | Secreto de 32 caracteres o más |
+| Vercel | `CLOUDINARY_FOLDER_PREFIX` | `my-closet` en Production; `my-closet-staging` en el Preview de `develop`. Sin él, toda imagen de Cloudinary termina `BLOCKED`, sin reintento |
+| GitHub Actions (secret) | `CLEANUP_ENDPOINT_URL` o `APP_URL` | URL `https://` del endpoint o de la app |
+| GitHub Actions (secret) | `ACCOUNT_DELETION_WORKER_SECRET` | El mismo valor que en Vercel |
+
+El workflow `Image cleanup` corre en `ubuntu-24.04` cada seis horas. GitHub solo
+ejecuta los workflows programados desde la rama por defecto (`main`): si se fusiona
+allí antes de configurar los secrets, la ejecución fallará cada seis horas.
 
 ## Desarrollo y comprobaciones
 
