@@ -244,7 +244,10 @@ ni de dispositivos offline; el origen actual se limpia tras recargar, antes del 
 Implementadas en la rama local `feat/cloudinary-garment-cleanup-and-worker`, sin
 publicar: cola de borrado al eliminar una prenda o reemplazar su foto, workflow
 programado del worker y purga en otro dispositivo cuando el servidor confirma la
-baja. Detalle en [ARCHITECTURE.md](ARCHITECTURE.md#cola-de-borrado-de-imágenes)
+baja. Las fotos huérfanas por eliminar o reemplazar una prenda esperan 7 días
+antes de borrarse (el plazo se reinicia si vuelven a quedar huérfanas); la baja
+completa de la cuenta sigue siendo inmediata y adelanta los trabajos en espera.
+Detalle en [ARCHITECTURE.md](ARCHITECTURE.md#cola-de-borrado-de-imágenes)
 y configuración en [STACK.md](STACK.md#limpieza-de-imágenes).
 
 No se han probado contra Cloudinary, Neon, Vercel ni GitHub Actions reales. Los
@@ -256,8 +259,8 @@ Límites conocidos:
 
 - Las fotos que quedaron huérfanas antes de este cambio no se encolan.
 - Reemplazar o quitar la foto de perfil no encola la anterior.
-- Un clon creado sin conexión en otro dispositivo puede perder su foto si el
-  worker corre antes de que sincronice.
+- Un clon creado sin conexión en otro dispositivo solo puede perder su foto si
+  sincroniza más de 7 días después de que quedara huérfana.
 - Un dispositivo que cerró sesión antes de la baja conserva sus datos locales.
 - Si queda un trabajo sintético de firma en `SHARED` para la misma clave, la foto
   puede no encolarse: sigue almacenada y no se pierde nada en uso.

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Garment } from '@/lib/domain/types';
 import { closeServerDB, getServerDB, type SqliteServerDB } from '@/server/db';
+import { deleteOwnAccount, deletionDigest, ORPHAN_IMAGE_GRACE_MS } from '@/server/repositories/account-deletion-repository';
+import { credentialFingerprint } from '@/server/repositories/email-change-repository';
 import { processImageDeletionJobs } from '@/server/services/account-deletion-cleanup';
 import { upsertGarment } from '@/server/repositories/sync-repository';
 import { POST } from '@/app/api/sync/push/route';
@@ -85,6 +87,21 @@ const jobs = () => database.raw.prepare(
 const work = () => processImageDeletionJobs({ database, destroy, allowCloudinary: true, storagePrefix: PREFIX });
 const stored = (id: string) => database.raw.prepare('SELECT photo_id, deleted_at, version FROM garments WHERE id=?').get(id);
 const imageRow = (id: string) => database.raw.prepare('SELECT id FROM images WHERE id=?').get(id);
+const schedule = () => database.raw.prepare<[], { image_id: string; state: string; next_attempt_at: string; created_at: string }>(
+  'SELECT image_id, state, next_attempt_at, created_at FROM image_deletion_jobs',
+).all();
+/** Da por cumplido el margen (o la revisión diaria) de los trabajos en espera. */
+const endWait = () => database.raw.prepare(
+  "UPDATE image_deletion_jobs SET next_attempt_at='2000-01-01T00:00:00.000Z' WHERE state IN ('PENDING','SHARED')",
+).run();
+const IDLE = { completed: 0, sharedOrLeased: 0 };
+
+async function deleteAccount() {
+  const sessionId = randomUUID();
+  database.raw.prepare('INSERT INTO sessions(id,user_id,expires_at) VALUES(?,?,?)').run(sessionId, USER_A, '2099-01-01T00:00:00.000Z');
+  await deleteOwnAccount({ userId: USER_A, sessionId, sessionHash: deletionDigest('session', sessionId),
+    credentialHash: credentialFingerprint('synthetic-hash') }, database);
+}
 
 describe('limpieza de fotos huérfanas de prendas (SQLite)', () => {
   it('encola una sola vez al eliminar la prenda y destruye exactamente su public_id', async () => {
@@ -97,6 +114,7 @@ describe('limpieza de fotos huérfanas de prendas (SQLite)', () => {
     expect(jobs()).toEqual([{ image_id: photo.id, storage_provider: 'cloudinary', storage_key: photo.key,
       remote_url: photo.url, state: 'PENDING', attempts: 0 }]);
 
+    endWait();
     expect(await work()).toMatchObject({ completed: 1 });
     expect(destroy.mock.calls).toEqual([[photo.key]]);
     expect(jobs()).toMatchObject([{ state: 'DONE', attempts: 1 }]);
@@ -119,6 +137,7 @@ describe('limpieza de fotos huérfanas de prendas (SQLite)', () => {
     expect(destroy).not.toHaveBeenCalled();
     await pushApplied(tombstone(clone));
     expect(jobs()).toHaveLength(1);
+    endWait();
     await work();
     expect(destroy.mock.calls).toEqual([[photo.key]]);
   });
@@ -165,6 +184,7 @@ describe('limpieza de fotos huérfanas de prendas (SQLite)', () => {
     const removed = tombstone(garment);
     await pushApplied(removed);
     await pushApplied(kind === 'un clon' ? makeGarment(photo.id) : edit(removed, { deletedAt: null }));
+    endWait();
     expect(await work()).toMatchObject({ completed: 0, sharedOrLeased: 1 });
     expect(destroy).not.toHaveBeenCalled();
     expect(jobs()).toMatchObject([{ state: 'SHARED' }]);
@@ -177,6 +197,7 @@ describe('limpieza de fotos huérfanas de prendas (SQLite)', () => {
     const second = makeGarment(photo.id);
     await pushApplied(first, second);
     await pushApplied(tombstone(first), tombstone(second));
+    endWait();
     await work();
     expect(jobs()).toMatchObject([{ state: 'DONE' }]);
 
@@ -218,6 +239,7 @@ describe('limpieza de fotos huérfanas de prendas (SQLite)', () => {
     const garment = makeGarment(photo.id);
     await pushApplied(garment);
     await pushApplied(tombstone(garment));
+    endWait();
     expect(await work()).toMatchObject({ blocked: 1, completed: 0 });
     expect(jobs()).toMatchObject([{ state: 'BLOCKED' }]);
     expect(destroy).not.toHaveBeenCalled();
@@ -231,6 +253,7 @@ describe('limpieza de fotos huérfanas de prendas (SQLite)', () => {
       await pushApplied(garment);
       await pushApplied(tombstone(garment));
       if (gone) database.raw.prepare('DELETE FROM images WHERE id=?').run(photo.id);
+      endWait();
       expect(await work()).toMatchObject({ completed: 1, failed: 0 });
       expect(jobs()).toMatchObject([{ state: 'DONE' }]);
       expect(imageRow(photo.id)).toBeUndefined();
@@ -252,5 +275,105 @@ describe('limpieza de fotos huérfanas de prendas (SQLite)', () => {
       expect(stored(garment.id)).toEqual({ photo_id: photo.id, deleted_at: null, version: 1 });
     }
     expect(jobs()).toEqual([]);
+  });
+
+  it.each(['eliminar la prenda', 'reemplazar la foto'])('programa el borrado 7 días después de %s', async (kind) => {
+    const photo = image();
+    const garment = makeGarment(photo.id);
+    await pushApplied(garment);
+    await pushApplied(kind === 'eliminar la prenda' ? tombstone(garment) : edit(garment, { photoId: image().id }));
+    const [job] = schedule();
+    expect(job).toMatchObject({ image_id: photo.id, state: 'PENDING' });
+    expect(Date.parse(job!.next_attempt_at) - Date.parse(job!.created_at)).toBe(ORPHAN_IMAGE_GRACE_MS);
+    expect(ORPHAN_IMAGE_GRACE_MS).toBe(7 * 24 * 60 * 60 * 1000);
+    expect(await work()).toMatchObject(IDLE);
+    expect(destroy).not.toHaveBeenCalled();
+    expect(imageRow(photo.id)).toBeDefined();
+  });
+
+  it('conserva la foto de un clon que sincroniza dentro del margen', async () => {
+    const photo = image();
+    const garment = makeGarment(photo.id);
+    await pushApplied(garment);
+    await pushApplied(tombstone(garment));
+    expect(await work()).toMatchObject(IDLE);
+    const clone = makeGarment(photo.id);
+    await pushApplied(clone);
+    expect(stored(clone.id)).toMatchObject({ photo_id: photo.id });
+    endWait();
+    expect(await work()).toMatchObject({ completed: 0, sharedOrLeased: 1 });
+    expect(schedule()).toMatchObject([{ state: 'SHARED' }]);
+    expect(destroy).not.toHaveBeenCalled();
+    expect(imageRow(photo.id)).toBeDefined();
+  });
+
+  it.each(['PENDING', 'SHARED'])('reinicia el margen sin duplicar si la foto vuelve a quedar huérfana en %s', async (state) => {
+    const photo = image();
+    const garment = makeGarment(photo.id);
+    await pushApplied(garment);
+    await pushApplied(tombstone(garment));
+    const [queued] = schedule();
+    const clone = makeGarment(photo.id);
+    await pushApplied(clone);
+    endWait();
+    if (state === 'SHARED') {
+      await work();
+      expect(schedule()).toMatchObject([{ state: 'SHARED' }]);
+    }
+
+    const before = Date.now();
+    await pushApplied(tombstone(clone));
+    const after = Date.now();
+
+    const rows = schedule();
+    expect(rows).toMatchObject([{ state, created_at: queued!.created_at }]);
+    expect(Date.parse(rows[0]!.next_attempt_at)).toBeGreaterThanOrEqual(before + ORPHAN_IMAGE_GRACE_MS);
+    expect(Date.parse(rows[0]!.next_attempt_at)).toBeLessThanOrEqual(after + ORPHAN_IMAGE_GRACE_MS);
+    expect(await work()).toMatchObject(IDLE);
+    expect(destroy).not.toHaveBeenCalled();
+    endWait();
+    expect(await work()).toMatchObject({ completed: 1 });
+    expect(destroy.mock.calls).toEqual([[photo.key]]);
+  });
+
+  it('la baja de la cuenta encola sin margen', async () => {
+    const photo = image();
+    await pushApplied(makeGarment(photo.id));
+    await deleteAccount();
+    const [job] = schedule();
+    expect(job!.next_attempt_at).toBe(job!.created_at);
+    expect(await work()).toMatchObject({ completed: 1 });
+    expect(destroy.mock.calls).toEqual([[photo.key]]);
+  });
+
+  it.each(['PENDING', 'SHARED'])('la baja de la cuenta adelanta un trabajo %s que esperaba el margen', async (state) => {
+    const photo = image();
+    const garment = makeGarment(photo.id);
+    await pushApplied(garment);
+    await pushApplied(tombstone(garment));
+    database.raw.prepare('UPDATE image_deletion_jobs SET state=?').run(state);
+    const [queued] = schedule();
+    expect(await work()).toMatchObject(IDLE);
+
+    await deleteAccount();
+
+    const rows = schedule();
+    expect(rows).toMatchObject([{ state, created_at: queued!.created_at }]);
+    expect(Date.parse(rows[0]!.next_attempt_at)).toBeLessThanOrEqual(Date.now());
+    expect(await work()).toMatchObject({ completed: 1 });
+    expect(destroy.mock.calls).toEqual([[photo.key]]);
+  });
+
+  it.each(['PROCESSING', 'DONE', 'BLOCKED'])('la baja de la cuenta no modifica un trabajo %s', async (state) => {
+    const photo = image();
+    const garment = makeGarment(photo.id);
+    await pushApplied(garment);
+    await pushApplied(tombstone(garment));
+    database.raw.prepare('UPDATE image_deletion_jobs SET state=?').run(state);
+    const queued = schedule();
+
+    await deleteAccount();
+
+    expect(schedule()).toEqual(queued);
   });
 });

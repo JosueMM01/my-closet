@@ -256,6 +256,12 @@ No se duplican trabajos por `image_id` ni por proveedor y `storage_key`.
 PostgreSQL toma los bloqueos en orden usuario, prenda, imágenes y trabajos.
 Las banderas no condicionan el encolado: sin worker, los trabajos se acumulan.
 
+Esos trabajos no vencen hasta 7 días después, para que un clon creado sin
+conexión en otro dispositivo llegue a sincronizar. Si la foto vuelve a quedar
+huérfana con el trabajo `PENDING` o `SHARED`, el margen empieza de nuevo sin
+añadir otro. La baja completa de la cuenta encola de inmediato y adelanta los que
+estuvieran esperando.
+
 El worker vuelve a comprobar las referencias antes de borrar; las prendas con
 tombstone no cuentan. Si la imagen sigue en uso, el trabajo queda `SHARED` y se
 revisa 24 horas después. En Cloudinary borra solo por la `storage_key` exacta y
