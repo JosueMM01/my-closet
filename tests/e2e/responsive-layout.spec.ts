@@ -191,3 +191,137 @@ test('el orden del DOM y las prendas montadas dependen del diseño sin perder es
     expect(await main!.evaluate((element) => element.isConnected)).toBe(true);
   }
 });
+
+/** Google y Turnstile visibles, sin ninguna llamada real a terceros. */
+async function simulateLoginProviders(page: Page, enabled = true) {
+  await page.route('**/api/auth/providers', (route) =>
+    route.fulfill({
+      json: {
+        credentials: true,
+        google: enabled,
+        publicRegistration: false,
+        invitationRegistration: true,
+        turnstile: { enabled, siteKey: enabled ? 'synthetic-site' : null },
+      },
+    }),
+  );
+  await page.route('https://challenges.cloudflare.com/**', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.turnstile = {
+        render(container, options) {
+          const block = document.createElement('div');
+          block.style.cssText = 'height:65px;border:1px solid #ddd;background:#fafafa;font:13px sans-serif;padding:22px 12px;box-sizing:border-box';
+          block.textContent = 'Turnstile simulado';
+          container.append(block);
+          options.callback('synthetic-token');
+          return 'synthetic-widget';
+        }, remove() {}
+      };`,
+    }),
+  );
+}
+
+async function openCompleteLogin(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await simulateLoginProviders(page);
+  await page.goto('/login');
+  await expect(page.getByText('Turnstile simulado')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Iniciar sesión con Google' })).toBeVisible();
+}
+
+const LEGAL_LINKS = ['Sobre My Closet', 'Privacidad', 'Términos'];
+
+const overflowY = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+
+for (const [width, height] of [
+  [360, 640],
+  [360, 740],
+  [360, 800],
+  [412, 780],
+  [412, 915],
+  [768, 1024],
+  [1024, 768],
+  [1280, 650],
+  [1280, 720],
+  [1366, 640],
+  [1366, 768],
+  [1440, 900],
+  [1920, 1080],
+] as const) {
+  test(`el acceso completo cabe sin desplazar en ${width}x${height}`, async ({ page }) => {
+    await openCompleteLogin(page, width, height);
+    await expect.poll(() => overflowY(page)).toBeLessThanOrEqual(0);
+    await expectNoHorizontalOverflow(page);
+
+    const controls = [
+      page.getByRole('heading', { name: 'My Closet' }),
+      page.getByLabel('Correo electrónico'),
+      page.getByRole('button', { name: 'Entrar', exact: true }),
+      page.getByRole('link', { name: 'Iniciar sesión con Google' }),
+      page.getByRole('link', { name: 'Ver demostración' }),
+      ...LEGAL_LINKS.map((name) => page.getByRole('link', { name, exact: true })),
+    ];
+    for (const control of controls) await expect(control).toBeInViewport({ ratio: 1 });
+
+    for (const target of [
+      page.getByLabel('Correo electrónico'),
+      page.getByLabel('Contraseña', { exact: true }),
+      page.getByRole('button', { name: 'Mostrar contraseña' }),
+      page.getByRole('button', { name: 'Entrar', exact: true }),
+      page.getByRole('link', { name: 'Iniciar sesión con Google' }),
+    ]) {
+      expect((await box(target)).height).toBeGreaterThanOrEqual(44);
+    }
+    for (const name of ['¿Olvidaste tu contraseña?', 'Ver demostración', ...LEGAL_LINKS]) {
+      expect((await box(page.getByRole('link', { name, exact: true }))).height).toBeGreaterThanOrEqual(24);
+    }
+    // Por debajo de 16px los navegadores móviles amplían al enfocar.
+    for (const label of ['Correo electrónico', 'Contraseña']) {
+      await expect(page.getByLabel(label, { exact: true })).toHaveCSS('font-size', '16px');
+    }
+
+    // El enlace de recuperación no tapa la etiqueta ni el campo.
+    const forgot = await box(page.getByRole('link', { name: '¿Olvidaste tu contraseña?' }));
+    const password = await box(page.getByLabel('Contraseña', { exact: true }));
+    expect(forgot.y + forgot.height).toBeLessThanOrEqual(password.y);
+
+    // Los enlaces legales existen una sola vez.
+    await expect(page.getByRole('navigation', { name: 'Información pública' })).toHaveCount(1);
+    if (width > height) {
+      const card = await box(page.getByTestId('login-panel'));
+      const footer = await box(page.locator('footer'));
+      expect(footer.y).toBeGreaterThanOrEqual(card.y + card.height);
+      expect(card.y).toBeGreaterThanOrEqual(0);
+    }
+  });
+}
+
+test('en un teléfono alto sin Google ni Turnstile la foto llena el hueco', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await simulateLoginProviders(page, false);
+  await page.goto('/login');
+  await waitForHydration(page);
+  await expect.poll(() => overflowY(page)).toBeLessThanOrEqual(0);
+  const photo = await box(page.getByTestId('login-photo'));
+  const panel = await box(page.getByTestId('login-panel'));
+  expect(photo.y).toBe(0);
+  // La foto llega hasta debajo de la hoja: no queda una franja vacía.
+  expect(photo.y + photo.height).toBeGreaterThanOrEqual(panel.y - 24);
+});
+
+for (const [width, height] of [
+  [360, 420],
+  [1280, 500],
+] as const) {
+  test(`en ${width}x${height} el acceso se puede desplazar hasta el final`, async ({ page }) => {
+    await openCompleteLogin(page, width, height);
+    for (const name of ['Ver demostración', 'Términos']) {
+      const link = page.getByRole('link', { name, exact: true });
+      await link.scrollIntoViewIfNeeded();
+      // El desplazamiento puede dejar una fracción de píxel fuera.
+      await expect(link).toBeInViewport({ ratio: 0.98 });
+    }
+  });
+}
