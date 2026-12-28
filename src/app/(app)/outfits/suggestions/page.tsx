@@ -21,6 +21,13 @@ import {
   setRecommendationContext,
 } from '@/lib/local/kv';
 import { createOutfit } from '@/lib/local/repositories';
+import { WeatherCard } from '@/components/weather';
+import {
+  clearWeatherContextOverrides,
+  getWeatherContextOverrides,
+  setWeatherContextOverrides,
+} from '@/lib/weather/local';
+import type { DailyWeather } from '@/lib/weather/types';
 
 const OCCASION_LABELS: Record<RecommendationContext['occasion'], string> = {
   casual: 'Casual',
@@ -50,23 +57,33 @@ export default function OutfitSuggestionsPage() {
   const [variationSeed, setVariationSeed] = useState(0);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [weather, setWeather] = useState<DailyWeather | null>(null);
 
   const data = useLiveQuery(
     async () => {
       if (!profile) return null;
       const db = getDB();
-      const [garments, outfits, calendarEntries, context] = await Promise.all([
+      const [garments, outfits, calendarEntries, context, overrides] = await Promise.all([
         db.garments.where('userId').equals(profile.userId).toArray(),
         db.outfits.where('userId').equals(profile.userId).toArray(),
         db.calendarEntries.where('userId').equals(profile.userId).toArray(),
         getRecommendationContext(profile.userId),
+        getWeatherContextOverrides(profile.userId),
       ]);
-      return { garments, outfits, calendarEntries, context };
+      return { garments, outfits, calendarEntries, context, overrides };
     },
     [profile?.userId],
   );
 
-  const context = data?.context ?? DEFAULT_RECOMMENDATION_CONTEXT;
+  const storedContext = data?.context ?? DEFAULT_RECOMMENDATION_CONTEXT;
+  const weatherTemperature: RecommendationContext['temperature'] | null = weather
+    ? weather.averageTemperature < 15 ? 'cold' : weather.averageTemperature >= 24 ? 'warm' : 'mild'
+    : null;
+  const context = useMemo<RecommendationContext>(() => ({
+    ...storedContext,
+    temperature: data?.overrides.temperature || !weatherTemperature ? storedContext.temperature : weatherTemperature,
+    rain: data?.overrides.rain || !weather ? storedContext.rain : weather.precipitationProbability >= 30,
+  }), [data?.overrides.rain, data?.overrides.temperature, storedContext, weather, weatherTemperature]);
   const suggestions = useMemo(() => {
     if (!profile || !data) return [];
     return recommendOutfits({
@@ -94,17 +111,34 @@ export default function OutfitSuggestionsPage() {
   if (!profile) return null;
 
   function updateContext(patch: Partial<RecommendationContext>): void {
+    if (!profile) return;
+    const { userId } = profile;
+    const db = getDB();
     setError(null);
     setVariationSeed(0);
-    void setRecommendationContext(profile!.userId, { ...context, ...patch }).catch(() => {
+    void db.transaction('rw', db.kv, async () => {
+      const [manual, overrides] = await Promise.all([getRecommendationContext(userId), getWeatherContextOverrides(userId)]);
+      await Promise.all([
+        setRecommendationContext(userId, { ...(manual ?? DEFAULT_RECOMMENDATION_CONTEXT), ...patch }),
+        setWeatherContextOverrides(userId, {
+          temperature: overrides.temperature || 'temperature' in patch,
+          rain: overrides.rain || 'rain' in patch,
+        }),
+      ]);
+    }).catch(() => {
       setError('No se pudo guardar el contexto en este dispositivo.');
     });
   }
 
   function resetContext(): void {
+    if (!profile) return;
+    const db = getDB();
+    const { userId } = profile;
     setError(null);
     setVariationSeed(0);
-    void clearRecommendationContext(profile!.userId).catch(() => {
+    void db.transaction('rw', db.kv, async () => {
+      await Promise.all([clearRecommendationContext(userId), clearWeatherContextOverrides(userId)]);
+    }).catch(() => {
       setError('No se pudo restablecer el contexto.');
     });
   }
@@ -198,6 +232,8 @@ export default function OutfitSuggestionsPage() {
           </Field>
         </div>
       </section>
+
+      <WeatherCard userId={profile.userId} compact onWeather={setWeather} />
 
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
 

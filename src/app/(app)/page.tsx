@@ -15,6 +15,7 @@ import { CalendarIcon, HangerIcon, SparklesIcon } from '@/components/icons';
 import { FavoriteButton } from '@/components/favorite-button';
 import { ProfileAvatar } from '@/components/profile-avatar';
 import { FeaturedCarousel } from '@/components/featured-carousel';
+import { WeatherCard } from '@/components/weather';
 
 export default function HomePage() {
   const { profile } = useSession();
@@ -59,6 +60,8 @@ export default function HomePage() {
           </h1>
         </div>
       </div>
+
+      <WeatherCard userId={profile.userId} compact />
 
       <section className="flex items-center justify-between">
         <div>

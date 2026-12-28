@@ -187,7 +187,8 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/api/sync') ||
     url.pathname.startsWith('/api/auth') ||
     url.pathname.startsWith('/api/profile') ||
-    url.pathname.startsWith('/api/admin')
+    url.pathname.startsWith('/api/admin') ||
+    url.pathname.startsWith('/api/weather')
   ) {
     return;
   }
