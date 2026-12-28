@@ -42,7 +42,8 @@ para decidir permisos.
 La sesión remota usa cookies HttpOnly. No se guardan tokens de sesión en
 localStorage, sessionStorage ni IndexedDB. Una sesión remota expirada exige
 reautenticación y preserva la identidad local y la outbox. El trabajo offline
-permanece ligado al origen del navegador y al usuario correspondiente.
+permanece ligado al origen del navegador y al usuario correspondiente. Una baja
+confirmada por el servidor es el único caso distinto (ver «Baja en otro dispositivo»).
 
 La política compartida para contraseñas nuevas exige 15–128 caracteres y
 rechaza una lista local acotada de valores comunes y patrones completos
@@ -93,7 +94,7 @@ y finalize protegen la asignación de propietario, no la lectura privada del CDN
 La entrega pública directa es una decisión vigente para evitar el proxy de
 imágenes por Vercel, no una garantía de confidencialidad. La revisión adicional
 de permisos y comunicación de esta política se sigue en 6; la limpieza por baja,
-respetando referencias ajenas, se sigue en 5C.
+respetando referencias ajenas, se sigue en 5C (ver «Cola de borrado de imágenes»).
 
 `recommendOutfits()` es pura y determinista. Lee prendas, conjuntos y calendario
 locales, usa una semilla y contexto manual validado, y devuelve hasta tres
@@ -159,9 +160,9 @@ notificando a otras pestañas. Antes de arrancar la app se purgan sus entidades,
 outbox y preferencias; se conservan entidades ajenas e imágenes referenciadas.
 Cerrar sesión ordinariamente sigue conservando los datos locales.
 
-Pendientes antes de habilitar: PostgreSQL/concurrencia, prueba real de Google,
-subidas firmadas en vuelo y huérfanos, recuperación ante respuesta perdida,
-worker operativo y ensayo de restauración. La retención histórica no equivale
+Pendientes antes de habilitar: prueba real de Google, subidas firmadas en vuelo
+y firmas anteriores al inventario, validación del worker programado contra los
+servicios reales y ensayo de restauración. La retención histórica no equivale
 a borrado físico inmediato.
 
 La baja administrativa está implementada solo en local. Exige ambas banderas
@@ -174,6 +175,24 @@ reutiliza los efectos de la baja propia. El listado excluye principales de
 clóset ajeno. Si el refresco posterior falla, se informa baja confirmada y lista
 pendiente, sin repetir la eliminación. Si se pierde la respuesta, se pide actualizar
 antes de reintentar. Requiere las migraciones `0006` y `0007` antes de desplegar.
+
+### Baja en otro dispositivo
+
+Las sesiones se borran con la cuenta, así que un `401` o una respuesta sin sesión
+no distingue una baja de una expiración. El motor de sync y la comprobación
+periódica envían a `GET /api/auth/session` el id del perfil local en la cabecera
+`x-my-closet-account`, no en la URL. Si no hay sesión válida y ese id figura en
+`account_deletions`, la respuesta incluye `accountDeleted: true`; para ello basta
+conocer el UUID de la cuenta. La expiración ordinaria, los errores de red o de
+consulta y las respuestas sin ese campo nunca borran datos. Si el `401` llega a
+mitad de un ciclo, el motor vuelve a preguntar una sola vez.
+
+Con la confirmación, el cliente marca la cuenta, elimina las cachés `mc-images-*`
+y `mc-runtime-*`, avisa a otras pestañas y carga `/login?account=deleted`, que
+muestra un aviso; la purga de IndexedDB ocurre en esa carga. La baja desde Perfil
+usa la misma salida, y este camino cubre también el caso en que el dispositivo que
+la pidió perdió la respuesta. Para respetar el límite de 64 caracteres, el token
+que la baja deja en los armarios compartidos retirados es ahora más corto.
 
 ### Autorizaciones Cloudinary — implementación solo local
 
@@ -193,9 +212,9 @@ firma en Cloudinary. La limpieza conserva el inventario y vuelve a revisar las
 claves tras su ventana de validez y un margen operativo. Un resultado «no
 encontrado» no cierra definitivamente la revisión: pueden existir subidas en curso.
 Los trabajos protegen referencias ajenas y reintentan fallos. Esta reconciliación
-depende de invocar periódicamente el worker; no se ha configurado ni validado un
-programador remoto. No se promete una hora exacta de borrado definitivo ni borrar
-copias descargadas o cachés ajenas al proveedor.
+depende de invocar periódicamente el worker; el programador existe en el
+repositorio, pero no se ha validado en remoto. No se promete una hora exacta de
+borrado definitivo ni borrar copias descargadas o cachés ajenas al proveedor.
 
 `0007` y los treinta contratos PostgreSQL ya pasaron en aislamiento. Antes de dar
 por validada la baja, comprobar Cloudinary con imágenes sintéticas, observar el worker y
@@ -224,6 +243,43 @@ Este procedimiento todavía necesita aceptación y ensayo; no existe una compuer
 automática implementada. Un eventual registro privado del propietario debe quedar
 fuera de Git y fuera de la restauración que podría sobrescribirlo. No se usa la
 ausencia de fotos de Cloudinary como prueba de una cuenta eliminada.
+
+## Cola de borrado de imágenes
+
+Implementada en local (2026-12-28), sin validar contra servicios reales.
+
+Al eliminar una prenda o reemplazar su foto, la escritura de la prenda encola la
+foto anterior en `image_deletion_jobs` dentro de la misma transacción, en SQLite
+y PostgreSQL. Solo se encola si la imagen pertenece a ese usuario, ninguna prenda
+activa la usa (las clonadas comparten foto) y no es la foto de perfil de nadie.
+No se duplican trabajos por `image_id` ni por proveedor y `storage_key`.
+PostgreSQL toma los bloqueos en orden usuario, prenda, imágenes y trabajos.
+Las banderas no condicionan el encolado: sin worker, los trabajos se acumulan.
+
+El worker vuelve a comprobar las referencias antes de borrar; las prendas con
+tombstone no cuentan. Si la imagen sigue en uso, el trabajo queda `SHARED` y se
+revisa 24 horas después. En Cloudinary borra solo por la `storage_key` exacta y
+dentro de `CLOUDINARY_FOLDER_PREFIX`; fuera de él, o sin prefijo, el trabajo queda
+`BLOCKED` y no se reintenta. Las imágenes locales viven en la fila de la base, no
+en disco, y desaparecen con ella.
+
+Una escritura tardía desde otro dispositivo que apunte a una foto borrada, en
+borrado o bloqueada se acepta con `photo_id` nulo, para no atascar su outbox. Ese
+dispositivo puede seguir mostrando su copia local.
+
+`POST /api/internal/account-deletions/cleanup` responde si está activa
+`ACCOUNT_DELETION_ENABLED` o `ACCOUNT_DELETION_REMOTE_CLEANUP_ENABLED` y existe
+`ACCOUNT_DELETION_WORKER_SECRET` (mínimo 32 caracteres), que la llamada debe
+presentar. Cada llamada procesa hasta 3 trabajos y 3 revisiones de firmas.
+Activar la limpieza remota pone en marcha también la revisión ya existente de
+firmas de subida expiradas o revocadas.
+
+El workflow `.github/workflows/image-cleanup.yml` llama al endpoint cada seis
+horas (o a mano), hasta 10 veces, y termina cuando un lote devuelve `completed` 0.
+Falla ante un estado distinto de 200 (el endpoint responde 503 si hay trabajos
+fallidos, bloqueados o aplazados). Usa en GitHub Actions `CLEANUP_ENDPOINT_URL`
+(o `APP_URL`) y `ACCOUNT_DELETION_WORKER_SECRET`. Variables y valores por entorno:
+[STACK.md](STACK.md#limpieza-de-imágenes).
 
 ## Instalación desde Perfil
 

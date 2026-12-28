@@ -3,7 +3,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { inArray } from 'drizzle-orm';
 import { createServerDB, pgSchema, type ServerDB } from '@/server/db';
 import { parseServerEnv } from '@/server/env';
+import type { Garment } from '@/lib/domain/types';
 import { credentialFingerprint } from '@/server/repositories/email-change-repository';
+import { upsertGarment } from '@/server/repositories/sync-repository';
 import { claimImageDeletionJob, deleteOwnAccount, deleteDisabledAccountForAdmin, deletionDigest, finishImageDeletionJob, saveDeletionProof, validDeletionProof } from '@/server/repositories/account-deletion-repository';
 
 type Database = Extract<ServerDB, { dialect: 'postgres' }>;
@@ -155,5 +157,97 @@ suite('baja PostgreSQL en base sintética aislada', { timeout: 30_000 }, () => {
     expect(await validDeletionProof(target.userId, token, target.sessionHash, second)).toBe(true);
     await deleteOwnAccount({ ...target, credentialHash: undefined, googleProof: token }, second);
     expect(await validDeletionProof(target.userId, token, target.sessionHash, first)).toBe(false);
+  });
+
+  function synced(userId: string, photoId: string | null): Garment {
+    const now = new Date().toISOString();
+    return { id: randomUUID(), userId, shareableId: randomUUID(), name: null, category: 'tops', colors: [],
+      brand: null, size: null, notes: null, washingInstructions: null, dateAcquired: null, archived: false,
+      favorite: false, photoId, createdAt: now, updatedAt: now, version: 1, deletedAt: null, syncStatus: 'pending' };
+  }
+  const edit = (entity: Garment, changes: Partial<Garment>): Garment =>
+    ({ ...entity, version: entity.version + 1, updatedAt: new Date().toISOString(), ...changes });
+  const tombstone = (entity: Garment) => edit(entity, { deletedAt: new Date().toISOString() });
+  async function save(userId: string, entity: Garment, database: Database = first) {
+    const outcome = await upsertGarment(userId, entity, database);
+    if (outcome.status !== 'applied') throw new Error('Se esperaba una escritura aplicada');
+    return outcome.entity;
+  }
+  async function jobsFor(...ids: string[]) {
+    const rows = await first.postgres.select().from(pgSchema.imageDeletionJobs)
+      .where(inArray(pgSchema.imageDeletionJobs.imageId, ids));
+    return rows.map(row => ({ imageId: row.imageId, state: row.state, attempts: row.attempts, key: row.storageKey }));
+  }
+
+  it('encola una sola vez la foto de una prenda eliminada', async () => {
+    const { userId } = await account(); const photo = await image(userId);
+    const entity = await save(userId, synced(userId, photo));
+    const removed = tombstone(entity);
+    await save(userId, removed);
+    expect(await upsertGarment(userId, removed, second)).toMatchObject({ status: 'conflict' });
+    expect(await jobsFor(photo)).toEqual([{ imageId: photo, state: 'PENDING', attempts: 0, key: photo }]);
+    expect(await claimImageDeletionJob(photo, second)).toMatchObject({ image_id: photo, storage_key: photo });
+    await finishImageDeletionJob(photo, second);
+    expect(await jobsFor(photo)).toMatchObject([{ state: 'DONE' }]);
+  });
+  it('conserva la foto de un clon hasta eliminar la última prenda', async () => {
+    const { userId } = await account(); const photo = await image(userId);
+    const original = await save(userId, synced(userId, photo));
+    const clone = await save(userId, synced(userId, photo));
+    await save(userId, tombstone(original));
+    expect(await jobsFor(photo)).toEqual([]);
+    await save(userId, tombstone(clone));
+    expect(await jobsFor(photo)).toHaveLength(1);
+  });
+  it('no encola la foto de perfil ni la de otra cuenta', async () => {
+    const { userId } = await account(); const other = await account();
+    const profile = await image(userId); const foreign = await image(other.userId);
+    await first.raw`UPDATE users SET profile_image_id=${profile} WHERE id=${userId}`;
+    for (const photo of [profile, foreign]) {
+      const entity = await save(userId, synced(userId, photo));
+      await save(userId, tombstone(entity));
+    }
+    expect(await jobsFor(profile, foreign)).toEqual([]);
+  });
+  it('encola la foto reemplazada solo cuando queda sin uso', async () => {
+    const { userId } = await account();
+    const alone = await image(userId); const shared = await image(userId); const next = await image(userId);
+    const a = await save(userId, synced(userId, alone));
+    const b = await save(userId, synced(userId, shared));
+    await save(userId, synced(userId, shared));
+    await save(userId, edit(a, { photoId: next }));
+    await save(userId, edit(b, { photoId: null }));
+    expect(await jobsFor(alone, shared, next)).toMatchObject([{ imageId: alone, state: 'PENDING' }]);
+  });
+  it('queda SHARED si reaparece una referencia antes de la limpieza', async () => {
+    const { userId } = await account(); const photo = await image(userId);
+    const entity = await save(userId, synced(userId, photo));
+    await save(userId, tombstone(entity));
+    await save(userId, synced(userId, photo), second);
+    expect(await claimImageDeletionJob(photo, first)).toBeNull();
+    expect(await jobsFor(photo)).toMatchObject([{ state: 'SHARED' }]);
+  });
+  it('acepta escrituras tardías sin foto cuando la imagen ya se limpió', async () => {
+    const { userId } = await account(); const photo = await image(userId);
+    const entity = await save(userId, synced(userId, photo));
+    const removed = await save(userId, tombstone(entity));
+    await claimImageDeletionJob(photo, first);
+    await finishImageDeletionJob(photo, first);
+    expect(await save(userId, tombstone(removed), second)).toMatchObject({ photoId: null });
+    expect(await save(userId, edit(entity, { version: 9 }), second)).toMatchObject({ photoId: null });
+    expect(await save(userId, synced(userId, photo), second)).toMatchObject({ photoId: null });
+    const rows = await first.raw`SELECT photo_id FROM garments WHERE user_id=${userId}`;
+    expect(rows.map(row => row.photo_id)).toEqual([null, null]);
+  });
+  it('dos bajas concurrentes de prenda y clon terminan con un único trabajo', async () => {
+    const { userId } = await account();
+    // Varias rondas: un solo intento puede no solaparse.
+    for (let round = 0; round < 5; round++) {
+      const photo = await image(userId);
+      const original = await save(userId, synced(userId, photo));
+      const clone = await save(userId, synced(userId, photo));
+      await Promise.all([save(userId, tombstone(original), first), save(userId, tombstone(clone), second)]);
+      expect(await jobsFor(photo)).toHaveLength(1);
+    }
   });
 });
