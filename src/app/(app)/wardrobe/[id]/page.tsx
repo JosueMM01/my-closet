@@ -236,7 +236,8 @@ export default function GarmentDetailPage() {
       <ConfirmDialog
         open={confirmDelete}
         title="¿Eliminar prenda?"
-        message={`"${garment.name ?? 'Esta prenda'}" se eliminará de tu armario. Esta acción no se puede deshacer.`}
+        message={`¿Seguro que quieres eliminar ${garment.name ? `"${garment.name}"` : 'esta prenda'}? La prenda y su fotografía asociada se eliminarán de forma definitiva.`}
+        confirmLabel="Eliminar"
         onConfirm={handleDelete}
         onClose={() => setConfirmDelete(false)}
       />
