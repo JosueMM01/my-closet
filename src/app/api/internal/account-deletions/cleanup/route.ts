@@ -8,7 +8,9 @@ export const maxDuration = 60;
 
 export async function POST(request: Request): Promise<Response> {
   const env = getEnv();
-  if (!env.ACCOUNT_DELETION_ENABLED || !env.ACCOUNT_DELETION_WORKER_SECRET || env.ACCOUNT_DELETION_WORKER_SECRET.length < 32) {
+  // Deleting a garment also queues image jobs, so remote cleanup alone must open the worker.
+  const enabled = env.ACCOUNT_DELETION_ENABLED || env.ACCOUNT_DELETION_REMOTE_CLEANUP_ENABLED;
+  if (!enabled || !env.ACCOUNT_DELETION_WORKER_SECRET || env.ACCOUNT_DELETION_WORKER_SECRET.length < 32) {
     return jsonError(404, 'No disponible');
   }
   const actual = Buffer.from(request.headers.get('authorization') ?? '');

@@ -1,6 +1,6 @@
 # Fases de My Closet
 
-Actualización: 2026-12-27. Este archivo conserva el plan público del proyecto.
+Actualización: 2026-12-28. Este archivo conserva el plan público del proyecto.
 La implementación, la integración, la publicación y la validación en uso son
 estados distintos; aprobar CI no cierra por sí solo una fase.
 
@@ -19,7 +19,7 @@ son deterministas y locales, sin llamadas a modelos de lenguaje.
 | 4B — Publicación OAuth | Lista: páginas públicas y cliente de respaldos publicados; renovación comprobada | Seguimiento del propietario: atender fallos de autorización y mantener permisos y textos públicos vigentes; no bloquea el cierre de esta entrega |
 | 5A — Invitaciones y cupo ADMIN | Lista funcionalmente; aceptación del propietario y protección transaccional del cupo de dos ADMIN, incluidas reservas vigentes | El cálculo de los siete días en servidor ya está integrado en develop; pendiente su promoción revisada a producción |
 | 5B — Seguridad e identidad | Lista en su alcance funcional, aceptado por el propietario: cambio de correo verificado y Turnstile operativos en producción | Las comprobaciones adicionales de permisos, política de imágenes y ensayo de reutilización real se siguen en 6, sin afirmar que ya se ejecutaron |
-| 5C — Baja de cuentas | Baja propia, administrativa e inventario de subidas integrados en develop mediante PR #20; staging migrado y limpieza sintética real comprobada; no habilitada en producción | Implementar ejecución periódica del worker y recepción fiable de la baja en otro dispositivo; validar Google y baja administrativa reales, subidas tardías y firmas anteriores al inventario; ensayar recuperación manual. El registro externo automático queda pospuesto. El cierre y la activación en producción se atenderán después en una rama aparte |
+| 5C — Baja de cuentas | Baja propia, administrativa e inventario de subidas integrados en develop mediante PR #20; staging migrado y limpieza sintética real comprobada; no habilitada en producción. Worker programado, limpieza de fotos de prendas y recepción de la baja en otro dispositivo implementados en local, sin publicar | Validar en real el worker programado, el borrado en Cloudinary y la baja en otro dispositivo; validar Google y baja administrativa reales, subidas tardías y firmas anteriores al inventario; ensayar recuperación manual. El registro externo automático queda pospuesto. El cierre y la activación en producción se atenderán después en una rama aparte |
 | 6 — Experiencia y documentación | En proceso; contraseña por enlace, perfil compacto, Google simplificado y política nueva de contraseñas integrados en develop mediante PR #18/#19/#20; instalación desde Perfil mediante PR #21; bloqueo de scroll de fondo en modales (`globals.css`) implementado y pendiente de publicación; rediseño para tablet y escritorio (navegación lateral, `/login` y pantallas principales, sin cambiar la experiencia móvil) implementado en local, pendiente de revisión y publicación | Validar primera asociación real con Google, experiencia Crear contraseña e instalación en teléfono físico; completar matriz de permisos y revocación, claridad de imágenes públicas y reutilización real de Turnstile; seguir el endurecimiento del canal temporal de recuperación ya existente en main, sin presentarlo como regresión de esta entrega; validar el scroll de modales en un iOS físico. Web Push se evalúa aparte |
 | 7 — Probador de avatar y clima | Probador (`/avatar`, sobre foto o avatar 2D) descartado definitivamente por falta de cómputo o GPU gratuita · Pronóstico diario por ciudad con Open-Meteo (`/api/weather/cities`, `/api/weather/forecast`, caché local en Dexie) integrado a las sugerencias de conjuntos, pendiente de publicación | Probador: sin seguimiento. Clima: validar el comportamiento en red móvil y confirmar cierre con el propietario |
 | 8 — Rendimiento y compatibilidad | En proceso; cámara móvil y recuperación del pipeline integradas; encuadre completo integrado en develop mediante PR #19, no promovido a main | Validación física del encuadre/lente en teléfonos, incluido iPhone, y mediciones de tiempo, memoria y calidad |
@@ -239,6 +239,32 @@ Las pruebas remotas autorizadas usan únicamente cuentas y assets sintéticos en
 staging con prefijo exclusivo. Tampoco se promete borrado inmediato de respaldos, cachés CDN
 ni de dispositivos offline; el origen actual se limpia tras recargar, antes del sync.
 
+### Limpieza de fotos y baja en otro dispositivo (2026-12-28)
+
+Implementadas en la rama local `feat/cloudinary-garment-cleanup-and-worker`, sin
+publicar: cola de borrado al eliminar una prenda o reemplazar su foto, workflow
+programado del worker y purga en otro dispositivo cuando el servidor confirma la
+baja. Las fotos huérfanas por eliminar o reemplazar una prenda esperan 7 días
+antes de borrarse (el plazo se reinicia si vuelven a quedar huérfanas); la baja
+completa de la cuenta sigue siendo inmediata y adelanta los trabajos en espera.
+Detalle en [ARCHITECTURE.md](ARCHITECTURE.md#cola-de-borrado-de-imágenes)
+y configuración en [STACK.md](STACK.md#limpieza-de-imágenes).
+
+No se han probado contra Cloudinary, Neon, Vercel ni GitHub Actions reales. Los
+contratos PostgreSQL nuevos están escritos, pero no se ejecutaron en local por
+falta de servidor; los ejecuta CI. `ACCOUNT_DELETION_ENABLED` se mantiene en
+`false`. No se cierra 5C ni 6.
+
+Límites conocidos:
+
+- Las fotos que quedaron huérfanas antes de este cambio no se encolan.
+- Reemplazar o quitar la foto de perfil no encola la anterior.
+- Un clon creado sin conexión en otro dispositivo solo puede perder su foto si
+  sincroniza más de 7 días después de que quedara huérfana.
+- Un dispositivo que cerró sesión antes de la baja conserva sus datos locales.
+- Si queda un trabajo sintético de firma en `SHARED` para la misma clave, la foto
+  puede no encolarse: sigue almacenada y no se pierde nada en uso.
+
 ## Orden de entrega
 
 El PR #21, `feat/profile-pwa-install` → `develop`, integra instalación desde Perfil: guarda
@@ -351,8 +377,9 @@ En staging también se completó la reconciliación posterior al vencimiento rea
 y margen de las dos firmas de la cuenta desechable: sin fallos, cero assets y
 registros conservados en `RECONCILE` con revisión posterior programada en la base.
 Esto valida la planificación de la próxima revisión, no un scheduler que la
-ejecute automáticamente. Siguen sin implementar ese scheduler y la recepción
-fiable de una baja en otro dispositivo. No se cierra 5C ni 6 y no se promueve main.
+ejecute automáticamente. A esa fecha seguían sin implementar ese scheduler y la
+recepción fiable de una baja en otro dispositivo (implementados en local el
+2026-12-28, ver arriba). No se cierra 5C ni 6 y no se promueve main.
 
 Validación remota posterior (2026-11-09): el PR #20 se fusionó únicamente a
 `develop`, con staging migrado hasta `0007` y las banderas de baja y limpieza

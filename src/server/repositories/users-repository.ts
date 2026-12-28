@@ -522,6 +522,22 @@ export async function findUserById(userId: string): Promise<UserRecord | null> {
   return row ? toUserRecord(row) : null;
 }
 
+export async function isAccountDeleted(userId: string): Promise<boolean> {
+  const db = await getServerDB();
+  const rows = db.dialect === 'postgres'
+    ? await db.postgres
+        .select({ userId: pgSchema.accountDeletions.userId })
+        .from(pgSchema.accountDeletions)
+        .where(eq(pgSchema.accountDeletions.userId, userId))
+        .limit(1)
+    : await db.sqlite
+        .select({ userId: sqliteSchema.accountDeletions.userId })
+        .from(sqliteSchema.accountDeletions)
+        .where(eq(sqliteSchema.accountDeletions.userId, userId))
+        .limit(1);
+  return rows.length > 0;
+}
+
 export async function userExists(email: string): Promise<boolean> {
   return (await findUserByEmail(email)) !== null;
 }

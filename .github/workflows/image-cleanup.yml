@@ -1,0 +1,82 @@
+name: Image cleanup
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: my-closet-production-image-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Delete queued images
+    runs-on: ubuntu-24.04
+    # Ten requests of at most 75 s each, plus startup.
+    timeout-minutes: 15
+    env:
+      CLEANUP_ENDPOINT_URL: ${{ secrets.CLEANUP_ENDPOINT_URL }}
+      APP_URL: ${{ secrets.APP_URL }}
+      ACCOUNT_DELETION_WORKER_SECRET: ${{ secrets.ACCOUNT_DELETION_WORKER_SECRET }}
+    steps:
+      - name: Process the deletion queue in batches
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          fail() {
+            echo "::error::$1"
+            exit 1
+          }
+
+          endpoint="${CLEANUP_ENDPOINT_URL:-}"
+          if [[ -z "$endpoint" && -n "${APP_URL:-}" ]]; then
+            base="$APP_URL"
+            while [[ "$base" == */ ]]; do base="${base%/}"; done
+            endpoint="$base/api/internal/account-deletions/cleanup"
+          fi
+          secret="${ACCOUNT_DELETION_WORKER_SECRET:-}"
+
+          [[ -n "$endpoint" ]] || fail "Falta el secret CLEANUP_ENDPOINT_URL (o APP_URL)."
+          [[ "${#secret}" -ge 32 ]] || fail "El secret ACCOUNT_DELETION_WORKER_SECRET falta o tiene menos de 32 caracteres."
+          [[ "$endpoint" == https://* ]] || fail "La URL de CLEANUP_ENDPOINT_URL (o APP_URL) debe usar https://."
+
+          umask 077
+          header_file="$(mktemp "$RUNNER_TEMP/image-cleanup-header.XXXXXX")"
+          body_file="$(mktemp "$RUNNER_TEMP/image-cleanup-body.XXXXXX")"
+          trap 'rm -f "$header_file" "$body_file"' EXIT
+          # A file keeps the secret out of the process arguments.
+          printf 'Authorization: Bearer %s\n' "$secret" > "$header_file"
+
+          counts_filter='select((.completed | type) == "number" and (.failed | type) == "number") | "\(.completed) \(.failed)"'
+
+          for batch in {1..10}; do
+            : > "$body_file"
+            # No redirects: the header must never reach another host.
+            if ! status="$(curl --silent --request POST --data '' \
+              --connect-timeout 10 --max-time 75 \
+              --header "@$header_file" \
+              --output "$body_file" --write-out '%{http_code}' \
+              "$endpoint")"; then
+              fail "Lote $batch: la petición falló o agotó el tiempo (estado ${status:-000})."
+            fi
+            [[ "$status" == "200" ]] || fail "Lote $batch: el servidor respondió con estado $status."
+
+            counts="$(jq -r "$counts_filter" "$body_file" 2>/dev/null | tr -d '\r')" \
+              || fail "Lote $batch: respuesta no válida (estado $status)."
+            [[ "$counts" =~ ^([0-9]+)\ ([0-9]+)$ ]] || fail "Lote $batch: respuesta no válida (estado $status)."
+            completed="${BASH_REMATCH[1]}"
+            failed="${BASH_REMATCH[2]}"
+
+            echo "Lote $batch: completadas=$completed, fallidas=$failed."
+            [[ "$failed" == "0" ]] || fail "Lote $batch: hubo eliminaciones fallidas."
+            if [[ "$completed" == "0" ]]; then
+              echo "Este lote no eliminó nada; la ejecución termina aquí."
+              exit 0
+            fi
+          done
+
+          echo "Se alcanzó el límite de 10 lotes; lo restante queda para la próxima ejecución."

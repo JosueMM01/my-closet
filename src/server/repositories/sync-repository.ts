@@ -1,7 +1,7 @@
 /**
  * Repositorio de sincronización compartido por SQLite y PostgreSQL.
  */
-import { and, asc, eq, gt, gte, getTableColumns, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, getTableColumns, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { resolveConflict } from '@/lib/domain/conflict';
 import {
   syncPullCursorPayloadSchema,
@@ -16,7 +16,8 @@ import type {
   PublicOutfit,
   WardrobeShare,
 } from '@/lib/domain/types';
-import { getServerDB, pgSchema, sqliteSchema } from '@/server/db';
+import { getServerDB, pgSchema, sqliteSchema, type ServerDB } from '@/server/db';
+import { enqueueOrphanImageDeletionSql, UNAVAILABLE_IMAGE_STATES } from './account-deletion-repository';
 
 export type UpsertOutcome<T> =
   | { status: 'applied'; entity: T }
@@ -143,59 +144,8 @@ async function upsertGeneric<T extends { id: string; version: number; updatedAt:
   return { status: 'applied', entity: incoming };
 }
 
-export async function upsertGarment(
-  userId: string,
-  garment: Garment,
-): Promise<UpsertOutcome<Garment>> {
-  const db = await getServerDB();
-  if (db.dialect === 'postgres') {
-    const existingRow = await db.postgres
-      .select()
-      .from(pgSchema.garments)
-      .where(eq(pgSchema.garments.id, garment.id))
-      .limit(1);
-    const existing = existingRow[0] ? fromGarmentRow(existingRow[0]) : undefined;
-    if (existing && existing.userId !== userId) throw new OwnershipError();
-    const values = {
-      id: garment.id,
-      userId,
-      shareableId: garment.shareableId,
-      name: garment.name,
-      category: garment.category,
-      colors: JSON.stringify(garment.colors),
-      brand: garment.brand,
-      size: garment.size,
-      notes: garment.notes,
-      washingInstructions: garment.washingInstructions,
-      dateAcquired: garment.dateAcquired,
-      archived: garment.archived,
-      favorite: garment.favorite,
-      photoId: garment.photoId,
-      createdAt: garment.createdAt,
-      updatedAt: garment.updatedAt,
-      serverUpdatedAt: new Date(),
-      version: garment.version,
-      deletedAt: garment.deletedAt,
-    };
-    return upsertGeneric(existing, garment, async () => {
-      await db.postgres
-        .insert(pgSchema.garments)
-        .values(values)
-        .onConflictDoUpdate({ target: pgSchema.garments.id, set: values });
-    });
-  }
-  const sqlite = db.sqlite;
-  const existingRow = await sqlite
-    .select()
-    .from(sqliteSchema.garments)
-    .where(eq(sqliteSchema.garments.id, garment.id))
-    .limit(1);
-  const existing = existingRow[0] ? fromGarmentRow(existingRow[0]) : undefined;
-  // Protección IDOR: la entidad pertenece a otro usuario.
-  if (existing && existing.userId !== userId) {
-    throw new OwnershipError();
-  }
-  const values = {
+function toGarmentValues(userId: string, garment: Garment) {
+  return {
     id: garment.id,
     userId,
     shareableId: garment.shareableId,
@@ -212,16 +162,94 @@ export async function upsertGarment(
     photoId: garment.photoId,
     createdAt: garment.createdAt,
     updatedAt: garment.updatedAt,
-    serverUpdatedAt: new Date().toISOString(),
     version: garment.version,
     deletedAt: garment.deletedAt,
   };
-  return upsertGeneric(existing, garment, async () => {
-    await sqlite
-      .insert(sqliteSchema.garments)
-      .values(values)
-      .onConflictDoUpdate({ target: sqliteSchema.garments.id, set: values });
-  });
+}
+
+function uniqueIds(...ids: (string | null | undefined)[]): string[] {
+  return [...new Set(ids.filter((id): id is string => !!id))];
+}
+
+/** Fotos que esta escritura puede haber dejado sin ninguna prenda. */
+function orphanCandidates(existing: Garment | undefined, written: Garment): string[] {
+  if (written.deletedAt !== null) return uniqueIds(written.photoId, existing?.photoId);
+  return existing?.photoId === written.photoId ? [] : uniqueIds(existing?.photoId);
+}
+
+export async function upsertGarment(
+  userId: string,
+  garment: Garment,
+  database?: ServerDB,
+): Promise<UpsertOutcome<Garment>> {
+  const db = database ?? await getServerDB();
+  if (db.dialect === 'postgres') {
+    return db.postgres.transaction(async (tx): Promise<UpsertOutcome<Garment>> => {
+      // Orden fijo para no interbloquear: usuario, prenda, imágenes (por id), trabajos.
+      // La baja de cuenta toma usuario -> imágenes -> prendas; el usuario primero las serializa.
+      await tx.select({ id: pgSchema.users.id }).from(pgSchema.users)
+        .where(eq(pgSchema.users.id, userId)).for('share');
+      const [row] = await tx.select().from(pgSchema.garments)
+        .where(eq(pgSchema.garments.id, garment.id)).for('update');
+      const existing = row ? fromGarmentRow(row) : undefined;
+      if (existing && existing.userId !== userId) throw new OwnershipError();
+      if (existing && resolveConflict(existing, garment) === 'local') {
+        return { status: 'conflict', remote: existing };
+      }
+      // Antes de escribir: el trigger de la prenda toma FOR SHARE sobre la imagen y
+      // subir después a FOR UPDATE interbloquearía dos bajas concurrentes.
+      const imageIds = uniqueIds(garment.photoId, existing?.photoId);
+      if (imageIds.length) {
+        await tx.select({ id: pgSchema.images.id }).from(pgSchema.images)
+          .where(inArray(pgSchema.images.id, imageIds)).orderBy(asc(pgSchema.images.id)).for('update');
+      }
+      let written = garment;
+      if (garment.photoId) {
+        const [job] = await tx.select({ state: pgSchema.imageDeletionJobs.state }).from(pgSchema.imageDeletionJobs)
+          .where(and(eq(pgSchema.imageDeletionJobs.imageId, garment.photoId),
+            inArray(pgSchema.imageDeletionJobs.state, [...UNAVAILABLE_IMAGE_STATES])));
+        // La foto ya no existe: conservar la prenda evita que el trigger atasque el outbox.
+        if (job) written = { ...garment, photoId: null };
+      }
+      // Después de los bloqueos: una espera no debe dejar la marca detras del cursor de pull.
+      const now = new Date();
+      const values = { ...toGarmentValues(userId, written), serverUpdatedAt: now };
+      await tx.insert(pgSchema.garments).values(values)
+        .onConflictDoUpdate({ target: pgSchema.garments.id, set: values });
+      for (const imageId of orphanCandidates(existing, written)) {
+        await tx.execute(enqueueOrphanImageDeletionSql(imageId, userId, now.toISOString()));
+      }
+      return { status: 'applied', entity: written };
+    });
+  }
+  // better-sqlite3: la transacción es síncrona, sin await dentro.
+  return db.sqlite.transaction((tx): UpsertOutcome<Garment> => {
+    const row = tx.select().from(sqliteSchema.garments)
+      .where(eq(sqliteSchema.garments.id, garment.id)).get();
+    const existing = row ? fromGarmentRow(row) : undefined;
+    // Protección IDOR: la entidad pertenece a otro usuario.
+    if (existing && existing.userId !== userId) throw new OwnershipError();
+    if (existing && resolveConflict(existing, garment) === 'local') {
+      return { status: 'conflict', remote: existing };
+    }
+    let written = garment;
+    if (garment.photoId) {
+      const job = tx.select({ state: sqliteSchema.imageDeletionJobs.state }).from(sqliteSchema.imageDeletionJobs)
+        .where(and(eq(sqliteSchema.imageDeletionJobs.imageId, garment.photoId),
+          inArray(sqliteSchema.imageDeletionJobs.state, [...UNAVAILABLE_IMAGE_STATES])))
+        .get();
+      if (job) written = { ...garment, photoId: null };
+    }
+    const now = new Date();
+    const values = { ...toGarmentValues(userId, written), serverUpdatedAt: now.toISOString() };
+    tx.insert(sqliteSchema.garments).values(values)
+      .onConflictDoUpdate({ target: sqliteSchema.garments.id, set: values })
+      .run();
+    for (const imageId of orphanCandidates(existing, written)) {
+      tx.all(enqueueOrphanImageDeletionSql(imageId, userId, now.toISOString()));
+    }
+    return { status: 'applied', entity: written };
+  }, { behavior: 'immediate' });
 }
 
 export async function upsertOutfit(
