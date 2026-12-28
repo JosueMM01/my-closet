@@ -102,5 +102,15 @@ comercial, por debajo de 10.000 llamadas al día, y los datos tienen licencia
 junto a ellos. Las IP compartidas de proveedores como Vercel pueden limitarse
 antes ([términos](https://open-meteo.com/en/terms), revisados el 2026-12-27).
 
+Fotos de la pantalla de acceso (`public/login/`):
+
+| Archivo | Uso | Autoría | Licencia | Origen |
+|---|---|---|---|---|
+| `phone.webp` | Teléfono | Thom Bradley | [Unsplash License](https://unsplash.com/license) | [Unsplash `mwa_nzFpnJw`](https://unsplash.com/photos/clothing-racks-with-neutral-toned-garments-mwa_nzFpnJw), recortada y convertida a WebP |
+
+`tablet.webp` (tablet vertical) y `wide.webp` (pantallas apaisadas) son recortes de
+`public/login-bg.jpg`, que ya estaba en el repositorio y cuyo origen sigue sin
+documentar. El original se conserva, aunque la app ya no lo referencia.
+
 Los iconos de la app son obra propia, generados por `scripts/generate-icons.mjs`
 a partir de `public/icon.svg`.

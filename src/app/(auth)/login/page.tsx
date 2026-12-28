@@ -18,9 +18,9 @@ import { TurnstileChallenge } from '@/components/turnstile-challenge';
  * teléfono, tablet vertical y pantallas apaisadas.
  */
 const LOGIN_PHOTO = {
-  '--login-photo-phone': 'url(/login-bg.jpg)',
-  '--login-photo-tablet': 'url(/login-bg.jpg)',
-  '--login-photo-wide': 'url(/login-bg.jpg)',
+  '--login-photo-phone': 'url(/login/phone.webp)',
+  '--login-photo-tablet': 'url(/login/tablet.webp)',
+  '--login-photo-wide': 'url(/login/wide.webp)',
 } as React.CSSProperties;
 
 export default function LoginPage() {
@@ -103,14 +103,14 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-dvh flex-col bg-[#F3EFEA] relative overflow-hidden tablet:items-center tablet:justify-center tablet:gap-6 tablet:bg-background tablet:px-4 tablet:py-8 tablet:landscape:grid tablet:landscape:grid-cols-[min(48vw,46rem,90dvh)_minmax(0,1fr)] tablet:landscape:grid-rows-[1fr_auto_auto_1fr_auto] tablet:landscape:justify-items-center tablet:landscape:gap-0 tablet:landscape:overflow-visible tablet:landscape:p-0 tablet:portrait:gap-4 tablet:portrait:py-4">
       {/* Teléfono: el hueco que deje la hoja. Tablet vertical: lámina centrada. Apaisado: columna completa.
-          La foto es vertical (9:16); estas proporciones conservan la composición entera. */}
+          Las proporciones siguen a cada recorte: ver LOGIN_PHOTO. */}
       <div
-        className="relative -mb-8 min-h-52 flex-1 bg-[image:var(--login-photo-phone)] bg-cover bg-[position:50%_30%] low:min-h-28 tablet:static tablet:mb-0 tablet:min-h-0 tablet:flex-none tablet:bg-[image:var(--login-photo-tablet)] tablet:landscape:bg-[image:var(--login-photo-wide)] tablet:order-2 tablet:aspect-[9/10] tablet:h-[34dvh] tablet:shrink-0 tablet:rounded-3xl tablet:bg-[position:50%_57%] tablet:shadow-card tablet:landscape:sticky tablet:landscape:col-start-1 tablet:landscape:row-start-1 tablet:landscape:row-end-[-1] tablet:landscape:aspect-auto tablet:landscape:h-dvh tablet:landscape:w-full tablet:landscape:self-start tablet:landscape:rounded-none tablet:landscape:shadow-none tablet:portrait:h-[clamp(12.5rem,calc(100dvh-51.5rem),34dvh)]"
+        className="relative -mb-8 min-h-52 flex-1 bg-[image:var(--login-photo-phone)] bg-cover bg-[position:50%_50%] low:min-h-28 tablet:static tablet:mb-0 tablet:min-h-0 tablet:flex-none tablet:bg-[image:var(--login-photo-tablet)] tablet:landscape:bg-[image:var(--login-photo-wide)] tablet:order-2 tablet:aspect-[9/10] tablet:h-[34dvh] tablet:shrink-0 tablet:rounded-3xl tablet:bg-[position:50%_50%] tablet:landscape:bg-[position:80%_50%] tablet:shadow-card tablet:landscape:sticky tablet:landscape:col-start-1 tablet:landscape:row-start-1 tablet:landscape:row-end-[-1] tablet:landscape:aspect-auto tablet:landscape:h-dvh tablet:landscape:w-full tablet:landscape:self-start tablet:landscape:rounded-none tablet:landscape:shadow-none tablet:portrait:h-[clamp(12.5rem,calc(100dvh-51.5rem),34dvh)]"
         style={LOGIN_PHOTO}
         data-testid="login-photo"
       >
         {/* Velo claro para que la marca se lea sobre la foto. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-full max-h-60 bg-gradient-to-b from-[#F3EFEA] via-[#F3EFEA]/85 via-65% to-transparent tablet:hidden" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(105%_95%_at_12%_38%,rgba(243,239,234,0.78)_0%,rgba(243,239,234,0.55)_45%,rgba(243,239,234,0)_100%)] tablet:hidden" />
       </div>
       
       {/* Marca: sobre la foto en el teléfono, apilada o en una fila según la altura. */}
