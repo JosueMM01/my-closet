@@ -9,12 +9,15 @@ Inspirada funcionalmente en [Libre Closet](https://github.com/lazztech/libre-clo
 ## Capturas
 
 <p align="center">
-  <img src="public/readme/login.jpg" alt="Pantalla de acceso de My Closet, con correo, contraseña y Google" width="48%">
-  <img src="public/readme/home.jpg" alt="Inicio de My Closet con inspiración de prendas y resumen del armario" width="48%">
+  <img src="public/readme/login.webp" alt="Pantalla de acceso de My Closet en escritorio con diseño dividido y enlace a la demostración pública" width="48%">
+  <img src="public/readme/wardrobe.webp" alt="Armario de ejemplo en My Closet con barra lateral y cuadrícula responsiva" width="48%">
+</p>
+<p align="center">
+  <img src="public/readme/suggestions.webp" alt="Sugerencias de conjuntos en My Closet con clima de ejemplo y tarjetas de combinación" width="48%">
+  <img src="public/readme/calendar.webp" alt="Calendario mensual de My Closet con conjuntos planificados y resumen del día" width="48%">
 </p>
 
-Capturas de la interfaz publicada. La vista de inicio omite el avatar y el
-saludo personal para no exponer información de la cuenta.
+Capturas de la pantalla de acceso (`/login`) y de la demostración pública (`/demo`, 100 % en memoria y sin datos personales).
 
 ## Arquitectura
 
@@ -57,13 +60,16 @@ origen del navegador y no se limpia mediante la CLI del proyecto.
 
 El perfil permite cambiar nombre, contraseña, correo y foto. La foto se
 redimensiona y convierte a WebP en el navegador, sin eliminación de fondo.
-Ya no hay UI para cargar datos de demostración.
+Para presentar la app sin credenciales existe una demostración pública en
+`/demo` que funciona 100 % en memoria en el navegador, sin escribir en
+IndexedDB ni conectar con el servidor.
 
 `/outfits/suggestions` propone hasta tres conjuntos de forma determinista y
 local desde IndexedDB. Considera favoritas, compatibilidad básica de colores,
-coocurrencia en conjuntos guardados, uso reciente y el contexto manual de
-ocasión, temperatura, lluvia y estilo. Explica el resultado en español, no usa
-IA, red ni análisis de fotos y funciona offline.
+coocurrencia en conjuntos guardados, uso reciente, el contexto manual de
+ocasión, temperatura, lluvia y estilo, y opcionalmente el pronóstico diario por
+ciudad vía Open-Meteo (con caché local en IndexedDB). Explica el resultado en
+español, no usa IA ni análisis de fotos y funciona offline.
 
 ## Scripts principales
 
