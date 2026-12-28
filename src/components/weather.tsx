@@ -4,20 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useSync } from '@/components/providers';
 import { Field, TextInput } from '@/components/ui';
+import { WeatherPanel } from '@/components/weather-panel';
 import { getDailyWeather, getWeatherSettings, setWeatherSettings } from '@/lib/weather/local';
 import { getCachedWeatherCities, refreshWeather, searchWeatherCities } from '@/lib/weather/sync';
 import { weatherDateIn, type DailyWeather, type WeatherCity } from '@/lib/weather/types';
-
-function weatherLabel(code: number): string {
-  if (code === 0) return 'Despejado';
-  if (code <= 3) return 'Parcialmente nublado';
-  if (code <= 48) return 'Niebla';
-  if (code <= 67) return 'Lluvia';
-  if (code <= 77) return 'Nieve';
-  if (code <= 82) return 'Chubascos';
-  if (code <= 86) return 'Nieve';
-  return 'Tormenta';
-}
 
 export function WeatherCard({ userId, compact = false, onWeather }: { userId: string; compact?: boolean; onWeather?: (weather: DailyWeather | null) => void }) {
   const { online } = useSync();
@@ -64,31 +54,14 @@ export function WeatherCard({ userId, compact = false, onWeather }: { userId: st
   }
 
   return (
-    <section className={`card-surface ${compact ? 'p-4' : 'p-5 sm:p-6'}`} aria-label={`Clima en ${cityName}`}>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Clima · {cityName}</p>
-          {weather ? <p className="mt-1 text-sm text-text-secondary">{weatherLabel(weather.weatherCode)}</p> : null}
-        </div>
-        <div className="text-right">
-          <p className="font-heading text-3xl">{weather ? `${Math.round(weather.currentTemperature)}°` : '--°'}</p>
-          <p className="text-xs text-text-muted">actual</p>
-        </div>
-      </div>
-      <div className="mt-4 grid grid-cols-3 gap-2 border-t border-border/60 pt-3 text-center">
-        <WeatherValue label="Mínima" value={weather ? `${Math.round(weather.minimumTemperature)}°` : '--°'} />
-        <WeatherValue label="Máxima" value={weather ? `${Math.round(weather.maximumTemperature)}°` : '--°'} />
-        <WeatherValue label="Lluvia" value={weather ? `${Math.round(weather.precipitationProbability)}%` : '--%'} />
-      </div>
-      <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-text-secondary">
-        <p>{weather ? `Promedio del día ${Math.round(weather.averageTemperature)}° · guardado para hoy` : offline ? 'Sin conexión y todavía no hay datos de hoy.' : error ? 'No se pudo consultar el clima. Intenta más tarde.' : 'Consultando el pronóstico…'}</p>
-      </div>
-    </section>
+    <WeatherPanel
+      weather={weather}
+      compact={compact}
+      eyebrow={`Clima · ${cityName}`}
+      label={`Clima en ${cityName}`}
+      footnote={weather ? `Promedio del día ${Math.round(weather.averageTemperature)}° · guardado para hoy` : offline ? 'Sin conexión y todavía no hay datos de hoy.' : error ? 'No se pudo consultar el clima. Intenta más tarde.' : 'Consultando el pronóstico…'}
+    />
   );
-}
-
-function WeatherValue({ label, value }: { label: string; value: string }) {
-  return <div><p className="text-xs text-text-muted">{label}</p><p className="mt-1 font-semibold text-text-primary">{value}</p></div>;
 }
 
 export function WeatherSettings({ userId }: { userId: string }) {
