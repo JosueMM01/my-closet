@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Teléfonos bajos. Declarada antes que `tablet` para que los diseños anchos ganen. */
+@custom-variant low {
+  @media (height < 44rem) {
+    @slot;
+  }
+}
+
 /*
   Diseños anchos. Exigen altura además de anchura para que un teléfono en
   horizontal conserve el diseño móvil. Van después de los breakpoints de
@@ -13,6 +20,13 @@
 
 @custom-variant desktop {
   @media (width >= 64rem) and (height >= 30rem) {
+    @slot;
+  }
+}
+
+/* Pantallas anchas pero bajas (portátiles). Declarada la última para ganar al combinarla. */
+@custom-variant short {
+  @media (height < 50rem) {
     @slot;
   }
 }
