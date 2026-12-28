@@ -167,6 +167,24 @@ function* removeAccountData(user: z.infer<typeof accountRow>, now: string, postg
     return { ok: true, cleanupPending: jobs.length > 0 || authorizations.length > 0 };
 }
 
+/** Estados en los que los triggers rechazan cualquier referencia a la imagen. */
+export const UNAVAILABLE_IMAGE_STATES = ['PROCESSING', 'DONE', 'BLOCKED'] as const;
+
+/**
+ * Encola la foto solo si es del usuario (el id llega del cliente) y ya nadie la usa.
+ * Debe ejecutarse en la misma transacción que la escritura que la dejó huérfana.
+ */
+export function enqueueOrphanImageDeletionSql(imageId: string, userId: string, now: string): SQL {
+  return sql`INSERT INTO image_deletion_jobs (image_id, storage_provider, storage_key, remote_url, state, attempts, next_attempt_at, created_at)
+    SELECT i.id, i.storage_provider, i.storage_key, i.remote_url, 'PENDING', 0, ${now}, ${now} FROM images i
+    WHERE i.id=${imageId} AND i.user_id=${userId}
+      AND NOT EXISTS (SELECT 1 FROM garments g WHERE g.photo_id=i.id AND g.deleted_at IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM users u WHERE u.profile_image_id=i.id)
+      AND NOT EXISTS (SELECT 1 FROM image_deletion_jobs j WHERE j.state IN ('PENDING','PROCESSING','SHARED')
+        AND (j.image_id=i.id OR (j.storage_provider=i.storage_provider AND j.storage_key=i.storage_key)))
+    ON CONFLICT(image_id) DO NOTHING RETURNING image_id`;
+}
+
 const imageJobRow = z.object({ image_id: z.string(), storage_provider: z.enum(['local', 'cloudinary']), storage_key: z.string().nullable(), remote_url: z.string().nullable(), attempts: z.number().int() });
 export type ImageDeletionJob = z.infer<typeof imageJobRow>;
 
@@ -178,7 +196,8 @@ export async function claimImageDeletionJob(imageId: string, database?: ServerDB
     const result = imageJobRow.safeParse(raw);
     if (!result.success) return null;
     const job = result.data;
-    const references = yield sql`SELECT id FROM garments WHERE photo_id=${job.image_id}
+    // Las prendas eliminadas no retienen la foto; si no, nunca se borraría.
+    const references = yield sql`SELECT id FROM garments WHERE photo_id=${job.image_id} AND deleted_at IS NULL
       UNION ALL SELECT id FROM users WHERE profile_image_id=${job.image_id}
       UNION ALL SELECT i.id FROM images i WHERE i.id<>${job.image_id} AND NOT EXISTS(SELECT 1 FROM account_deletions d WHERE d.user_id=i.user_id)
         AND ((i.storage_provider=${job.storage_provider} AND i.storage_key=${job.storage_key}) OR (i.remote_url IS NOT NULL AND i.remote_url=${job.remote_url})) LIMIT 1`;
