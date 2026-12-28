@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Locator } from '@playwright/test';
 import { registerAndLogin, waitForHydration } from './helpers';
 
 test.beforeEach(async ({ page }) => {
@@ -120,8 +120,22 @@ test('ordena las tarjetas sin desbordamiento en móvil y escritorio', async ({ p
   expect(installationBox).not.toBeNull();
   if (!summaryBox || !sharingBox || !installationBox) throw new Error('Faltan tarjetas del perfil');
   if ((page.viewportSize()?.width ?? 0) >= 768) {
-    expect(Math.abs(summaryBox.y - sharingBox.y)).toBeLessThan(2);
-    expect(sharingBox.x).toBeGreaterThan(summaryBox.x);
+    // En ancho, Datos y Compartir se apilan en una columna con Clima a su derecha.
+    const card = async (heading: Locator) => {
+      const box = await page.locator('section').filter({ has: heading }).boundingBox();
+      if (!box) throw new Error('Faltan tarjetas del perfil');
+      return box;
+    };
+    const data = await card(summary);
+    const share = await card(sharing);
+    const weather = await card(page.getByRole('heading', { name: 'Clima', exact: true }));
+    expect(Math.abs(share.x - data.x)).toBeLessThan(2);
+    expect(Math.abs(share.width - data.width)).toBeLessThan(2);
+    expect(share.y).toBeGreaterThanOrEqual(data.y + data.height);
+    expect(weather.x).toBeGreaterThanOrEqual(data.x + data.width);
+    expect(Math.abs(weather.y - data.y)).toBeLessThan(2);
+    expect(installationBox.y).toBeGreaterThanOrEqual(share.y + share.height);
+    expect(installationBox.y).toBeGreaterThanOrEqual(weather.y + weather.height);
   } else {
     expect(sharingBox.y).toBeGreaterThan(summaryBox.y);
   }
