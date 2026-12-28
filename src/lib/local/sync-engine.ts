@@ -5,7 +5,8 @@
  *  - push de la outbox por lotes;
  *  - pull incremental (since lastSyncedAt);
  *  - nunca descarta operaciones por fallos de red;
- *  - 401 → sesión expirada: se conservan datos y outbox, se pide re-login.
+ *  - 401 → sesión expirada: se conservan datos y outbox, se pide re-login;
+ *  - solo un `accountDeleted: true` explícito retira la cuenta de este dispositivo.
  */
 import type {
   CalendarEntry,
@@ -31,6 +32,7 @@ import {
   writeLastSyncedAt,
   writeSyncState,
 } from './db';
+import { leaveDeletedAccount } from './account-removal';
 import { getLocalProfile } from './kv';
 import {
   claimPendingOperations,
@@ -79,8 +81,18 @@ export class SessionIdentityMismatchError extends Error {
   }
 }
 
+export class AccountDeletedError extends Error {
+  constructor() {
+    super('La cuenta fue eliminada; se retiran sus datos de este dispositivo.');
+    this.name = 'AccountDeletedError';
+  }
+}
+
 const remoteSessionSchema = z.discriminatedUnion('authenticated', [
-  z.object({ authenticated: z.literal(false) }).passthrough(),
+  z.object({
+    authenticated: z.literal(false),
+    accountDeleted: z.literal(true).optional(),
+  }).passthrough(),
   z.object({
     authenticated: z.literal(true),
     profile: z.object({ userId: z.string().uuid() }).passthrough(),
@@ -89,13 +101,16 @@ const remoteSessionSchema = z.discriminatedUnion('authenticated', [
 
 async function assertRemoteSession(userId: string): Promise<void> {
   const response = await fetch('/api/auth/session', {
-    headers: { 'x-requested-with': 'my-closet' },
+    headers: { 'x-requested-with': 'my-closet', 'x-my-closet-account': userId },
     cache: 'no-store',
   });
   if (response.status === 401) throw new SessionExpiredError();
   if (!response.ok) throw new Error(`session HTTP ${response.status}`);
   const session = remoteSessionSchema.parse(await response.json());
-  if (!session.authenticated) throw new SessionExpiredError();
+  if (!session.authenticated) {
+    if (session.accountDeleted) throw new AccountDeletedError();
+    throw new SessionExpiredError();
+  }
   if (session.profile.userId !== userId) throw new SessionIdentityMismatchError();
 }
 
@@ -353,7 +368,36 @@ async function pull(userId: string): Promise<void> {
   }
 }
 
-/** Ejecuta un ciclo completo push+pull. Lanza si la sesión expiró. */
+async function syncAccount(userId: string): Promise<void> {
+  await releaseStaleSyncing(userId);
+  await pushPendingImages(userId);
+
+  // Push por lotes hasta agotar la outbox.
+  for (;;) {
+    const batch = await claimPendingOperations(50, userId);
+    if (batch.length === 0) break;
+    await pushBatch(batch);
+  }
+  await pull(userId);
+  await writeLastSyncedAt(userId, new Date().toISOString());
+}
+
+/** Un 401 a mitad del ciclo puede ser expiración o baja: se pregunta una sola vez. */
+async function syncCheckedAccount(userId: string): Promise<void> {
+  await assertRemoteSession(userId);
+  try {
+    await syncAccount(userId);
+  } catch (error) {
+    if (error instanceof SessionExpiredError) {
+      await assertRemoteSession(userId).catch((recheck: unknown) => {
+        if (recheck instanceof AccountDeletedError) throw recheck;
+      });
+    }
+    throw error;
+  }
+}
+
+/** Ejecuta un ciclo completo push+pull. Lanza si la sesión expiró o la cuenta se eliminó. */
 export function runSync(): Promise<void> {
   if (activeSync) return activeSync;
   if (typeof navigator !== 'undefined' && !navigator.onLine) return Promise.resolve();
@@ -364,18 +408,12 @@ export function runSync(): Promise<void> {
     if (!profile) return;
     running = true;
     notify();
-    await assertRemoteSession(profile.userId);
-    await releaseStaleSyncing(profile.userId);
-    await pushPendingImages(profile.userId);
-
-    // Push por lotes hasta agotar la outbox.
-    for (;;) {
-      const batch = await claimPendingOperations(50, profile.userId);
-      if (batch.length === 0) break;
-      await pushBatch(batch);
+    try {
+      await syncCheckedAccount(profile.userId);
+    } catch (error) {
+      if (error instanceof AccountDeletedError) await leaveDeletedAccount(profile.userId);
+      throw error;
     }
-    await pull(profile.userId);
-    await writeLastSyncedAt(profile.userId, new Date().toISOString());
   })().finally(() => {
     running = false;
     activeSync = null;

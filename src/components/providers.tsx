@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { LocalProfile, SyncStats } from '@/lib/domain/types';
+import { leaveDeletedAccount } from '@/lib/local/account-removal';
 import { getLocalProfile, setLocalProfile } from '@/lib/local/kv';
 import { sessionResponseSchema } from '@/lib/domain/validation';
 import {
@@ -166,20 +167,25 @@ export function AppProviders({ children }: { children: ReactNode }) {
   }, []);
 
   // Sesión remota: si el servidor responde 401 con perfil local, marcar
-  // expirada (los datos NUNCA se borran; solo se pide re-autenticación).
+  // expirada (los datos no se borran; solo se pide re-autenticación), salvo que
+  // confirme explícitamente que esta cuenta fue eliminada.
   useEffect(() => {
     if (!profile) return;
     let cancelled = false;
     const check = async () => {
       try {
         const response = await fetch('/api/auth/session', {
-          headers: { 'x-requested-with': 'my-closet' },
+          headers: { 'x-requested-with': 'my-closet', 'x-my-closet-account': profile.userId },
           cache: 'no-store',
         });
         if (cancelled) return;
         if (!response.ok) return;
         const parsed = sessionResponseSchema.safeParse(await response.json());
         if (!parsed.success || cancelled) return;
+        if (!parsed.data.authenticated && parsed.data.accountDeleted) {
+          await leaveDeletedAccount(profile.userId);
+          return;
+        }
         const sameAccount = parsed.data.authenticated && parsed.data.profile.userId === profile.userId;
         setRemoteExpired(!sameAccount);
         // Una cookie de otra cuenta no autoriza sustituir el perfil de IndexedDB.

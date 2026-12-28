@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AuthError, endRemoteSession, fetchAuthProviders, login } from '@/lib/auth/client';
 import { Button, Field, PasswordInput, TextInput } from '@/components/ui';
 import { GoogleIcon } from '@/components/google-icon';
@@ -23,6 +23,9 @@ const LOGIN_PHOTO = {
   '--login-photo-wide': 'url(/login/wide.webp)',
 } as React.CSSProperties;
 
+const subscribeToNothing = () => () => undefined;
+const cameFromDeletion = () => new URLSearchParams(window.location.search).get('account') === 'deleted';
+
 export default function LoginPage() {
   const router = useRouter();
   const { profile, loading, refreshProfile } = useSession();
@@ -35,6 +38,8 @@ export default function LoginPage() {
   const [challengeToken, setChallengeToken] = useState<string>();
   const [challengeAttempt, setChallengeAttempt] = useState(0);
   const hasGoogleFailure = useRef(false);
+  // El HTML prerenderizado no conoce la URL: el servidor siempre muestra el subtítulo normal.
+  const accountDeleted = useSyncExternalStore(subscribeToNothing, cameFromDeletion, () => false);
   const canSubmit = !submitting && loginSchema.safeParse({ email, password }).success &&
     challenge !== null && (!challenge.enabled || Boolean(challengeToken));
 
@@ -138,7 +143,11 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-2.5 tablet:space-y-3 tablet:landscape:short:space-y-2" noValidate>
             <div className="tablet:portrait:mb-4">
               <h2 className="text-xl font-semibold text-text-primary mb-1 tablet:text-2xl tablet:landscape:short:text-xl">Te damos la bienvenida</h2>
-              <p className="text-sm text-text-secondary">Inicia sesión para entrar en tu armario.</p>
+              {accountDeleted ? (
+                <p role="status" className="text-sm font-semibold text-text-primary">Tu cuenta se eliminó y sus datos se borraron de este dispositivo.</p>
+              ) : (
+                <p className="text-sm text-text-secondary">Inicia sesión para entrar en tu armario.</p>
+              )}
             </div>
 
             <Field label="Correo electrónico">

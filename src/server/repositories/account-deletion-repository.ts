@@ -148,7 +148,7 @@ function* removeAccountData(user: z.infer<typeof accountRow>, now: string, postg
     yield sql`DELETE FROM account_invitations WHERE created_by=${user.id} OR accepted_by=${user.id} OR lower(email)=${user.email.toLowerCase()} RETURNING id`;
     yield sql`UPDATE wardrobe_shares SET deleted_at=${now}, updated_at=${now}, server_updated_at=${now}, version=version+1,
       grantee_email=NULL, grantee_id=CASE WHEN grantee_id=${user.id} THEN NULL ELSE grantee_id END,
-      invite_token=${randomBytes(32).toString('base64url')} || ':' || id
+      invite_token=${randomBytes(18).toString('base64url')} || ':' || id
       WHERE grantor_id=${user.id} OR grantee_id=${user.id} RETURNING id`;
     yield sql`DELETE FROM calendar_entries WHERE user_id=${user.id} RETURNING id`;
     yield sql`DELETE FROM outfits WHERE user_id=${user.id} RETURNING id`;
