@@ -91,19 +91,21 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col bg-[#F3EFEA] relative overflow-hidden">
-      {/* Background Image Area (Top Half) */}
+    <main className="flex min-h-dvh flex-col bg-[#F3EFEA] relative overflow-hidden tablet:items-center tablet:justify-center tablet:gap-6 tablet:bg-background tablet:px-4 tablet:py-8 tablet:landscape:grid tablet:landscape:grid-cols-[min(48vw,46rem,90dvh)_minmax(0,1fr)] tablet:landscape:grid-rows-[1fr_auto_auto_1fr] tablet:landscape:justify-items-center tablet:landscape:gap-x-0 tablet:landscape:overflow-visible tablet:landscape:p-0 tablet:portrait:gap-4 tablet:portrait:py-4">
+      {/* Teléfono: mitad superior. Tablet vertical: lámina centrada. Apaisado: columna completa.
+          La foto es vertical (9:16); estas proporciones conservan la composición entera. */}
       <div 
-        className="absolute top-0 left-0 right-0 h-[55vh] bg-cover bg-center" 
+        className="absolute top-0 left-0 right-0 h-[55vh] bg-cover bg-center tablet:static tablet:order-2 tablet:aspect-[9/10] tablet:h-[34dvh] tablet:shrink-0 tablet:rounded-3xl tablet:bg-[position:50%_57%] tablet:shadow-card tablet:landscape:sticky tablet:landscape:col-start-1 tablet:landscape:row-start-1 tablet:landscape:row-end-[-1] tablet:landscape:aspect-auto tablet:landscape:h-dvh tablet:landscape:w-full tablet:landscape:self-start tablet:landscape:rounded-none tablet:landscape:shadow-none tablet:portrait:h-[clamp(12.5rem,calc(100dvh-49rem),34dvh)]" 
         style={{ backgroundImage: 'url(/login-bg.jpg)' }}
+        data-testid="login-photo"
       >
-        <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-transparent pointer-events-none tablet:hidden" />
       </div>
       
       {/* Logo and Title overlapping the background image slightly higher */}
-      <div className="relative z-10 w-full px-6 pt-12 pb-6">
+      <div className="relative z-10 w-full px-6 pt-12 pb-6 tablet:order-1 tablet:w-auto tablet:p-0 tablet:text-center tablet:landscape:col-start-2 tablet:landscape:row-start-2 tablet:landscape:pt-8">
         <div className="mb-2">
-          <div className="mb-4 flex items-center">
+          <div className="mb-4 flex items-center tablet:mb-2 tablet:justify-center">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M12 7a2.2 2.2 0 1 1 2.2-2.2" />
               <path d="M12 7v2.5L3.6 15.3a1.6 1.6 0 0 0 .9 2.9h15a1.6 1.6 0 0 0 .9-2.9L12 9.5" />
@@ -111,16 +113,16 @@ export default function LoginPage() {
           </div>
           <h1 className="font-heading text-4xl text-text-primary tracking-tight mb-1">My Closet</h1>
           <p className="text-lg text-text-secondary leading-snug">
-            Tu armario digital<br />siempre contigo.
+            Tu armario digital<br className="tablet:landscape:hidden" /> siempre contigo.
           </p>
         </div>
       </div>
 
       {/* Bottom Sheet Card */}
-      <div className="relative z-20 mt-auto w-full bg-surface rounded-t-[2.5rem] shadow-[0_-8px_32px_rgba(0,0,0,0.08)] px-6 pt-8 pb-10">
+      <div data-testid="login-panel" className="relative z-20 mt-auto w-full bg-surface rounded-t-[2.5rem] shadow-[0_-8px_32px_rgba(0,0,0,0.08)] px-6 pt-8 pb-10 tablet:order-3 tablet:mt-0 tablet:w-full tablet:max-w-[26rem] tablet:rounded-3xl tablet:border tablet:border-border tablet:p-8 tablet:shadow-card tablet:landscape:col-start-2 tablet:landscape:row-start-3 tablet:landscape:mb-8 tablet:landscape:w-[min(26rem,calc(100%-2rem))] tablet:landscape:py-6 tablet:portrait:p-6">
         <div className="max-w-md mx-auto">
-          <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-            <div className="mb-6">
+          <form onSubmit={handleSubmit} className="space-y-5 tablet:portrait:space-y-3" noValidate>
+            <div className="mb-6 tablet:portrait:mb-4">
               <h2 className="text-2xl font-semibold text-text-primary mb-1">Te damos la bienvenida</h2>
               <p className="text-sm text-text-secondary">Inicia sesión para entrar en tu armario.</p>
             </div>
@@ -208,7 +210,16 @@ export default function LoginPage() {
               </>
             )}
           </form>
-          <div className="mt-6"><LegalLinks /></div>
+          <div className="mt-2 text-center">
+            <Link
+              href="/demo"
+              prefetch={false}
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-4 hover:text-primary-hover"
+            >
+              Ver demostración
+            </Link>
+          </div>
+          <div className="mt-6 tablet:mt-2"><LegalLinks /></div>
         </div>
       </div>
     </main>
