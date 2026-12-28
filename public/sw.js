@@ -182,6 +182,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // La demostración pública (páginas e imágenes) no deja nada en Cache Storage.
+  if (url.pathname === '/demo' || url.pathname.startsWith('/demo/')) return;
+
   // API de datos: siempre red (el sync engine gestiona reintentos).
   if (
     url.pathname.startsWith('/api/sync') ||
