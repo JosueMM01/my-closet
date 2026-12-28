@@ -11,7 +11,7 @@ export default function NewGarmentPage() {
   if (!profile) return null;
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-xl tablet:max-w-2xl desktop:max-w-5xl">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="font-heading text-2xl">Añadir prenda</h1>
         <button
