@@ -11,6 +11,10 @@ const responseSchema = z.object({
   results: z.array(z.unknown()).default([]),
 }).passthrough();
 
+// El proveedor añade campos (elevation, country_code, population…): se descartan
+// aquí. `weatherCitySchema` sigue siendo estricto en nuestras propias fronteras.
+const providerCitySchema = weatherCitySchema.strip();
+
 export async function GET(request: Request) {
   const user = await getSessionUser();
   if (!user) return unauthorized();
@@ -30,7 +34,7 @@ export async function GET(request: Request) {
     const parsed = responseSchema.safeParse(await response.json());
     if (!parsed.success) return jsonError(502, 'Respuesta de ciudades inválida');
     const results = parsed.data.results.flatMap((result) => {
-      const city = weatherCitySchema.safeParse(result);
+      const city = providerCitySchema.safeParse(result);
       return city.success ? [city.data] : [];
     });
     return jsonOk({ results });
