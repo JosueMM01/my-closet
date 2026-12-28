@@ -29,6 +29,10 @@ import { EmptyState } from '@/components/ui';
 
 const WEEKDAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
 
+/* En escritorio la altura de la celda sigue al alto de la ventana para que el mes quepa sin desplazarse. */
+const CELL_SIZE =
+  'tablet:aspect-[5/4] desktop:aspect-auto desktop:h-[clamp(3.5rem,calc((100dvh-21rem)/6),7rem)]';
+
 export default function CalendarPage() {
   const router = useRouter();
   const { profile } = useSession();
@@ -86,8 +90,8 @@ export default function CalendarPage() {
   }
 
   return (
-    <div className="space-y-7">
-      <h1 className="text-3xl font-semibold tracking-tight text-text-primary">Calendario</h1>
+    <div className="space-y-7 desktop:grid desktop:grid-cols-[minmax(0,1fr)_clamp(17rem,27vw,22rem)] desktop:items-start desktop:gap-x-8 desktop:gap-y-4 desktop:space-y-0">
+      <h1 className="text-3xl font-semibold tracking-tight text-text-primary desktop:col-span-2">Calendario</h1>
 
       <section aria-labelledby="calendar-month-title">
         <div className="mb-4 flex items-center justify-between px-2">
@@ -124,7 +128,7 @@ export default function CalendarPage() {
 
           {monthCells.map((cell, index) => {
             if (!cell.dateOnly) {
-              return <div key={`empty-${index}`} className="aspect-square" aria-hidden="true" />;
+              return <div key={`empty-${index}`} className={`aspect-square ${CELL_SIZE}`} aria-hidden="true" />;
             }
 
             const dateOnly = cell.dateOnly;
@@ -149,7 +153,7 @@ export default function CalendarPage() {
                 aria-pressed={isSelected}
                 data-testid="calendar-day"
                 data-date={dateOnly}
-                className={`relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-2xl border transition-all ${
+                className={`relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-2xl border transition-all ${CELL_SIZE} ${
                   isSelected
                     ? 'z-10 scale-105 border-primary bg-primary-soft shadow-soft ring-2 ring-primary/20'
                     : 'border-border/50 bg-surface hover:border-border hover:bg-surface-alt'
@@ -186,7 +190,7 @@ export default function CalendarPage() {
         </div>
       </section>
 
-      <section aria-labelledby="selected-day-title">
+      <section aria-labelledby="selected-day-title" className="desktop:sticky desktop:top-6">
         <div className="mb-4 flex items-center justify-between gap-4">
           <div>
             <h2 id="selected-day-title" className="text-xl font-semibold text-text-primary">
@@ -220,11 +224,11 @@ export default function CalendarPage() {
 
               return (
                 <article key={entry.id} className="card-surface p-4">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 desktop:flex-wrap desktop:justify-end">
                     <button
                       type="button"
                       onClick={() => router.push(`/outfits/${outfit.id}`)}
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left desktop:basis-full"
                       aria-label={`Ver conjunto ${outfit.name ?? 'sin nombre'}`}
                     >
                       <div className="flex shrink-0 -space-x-3">
