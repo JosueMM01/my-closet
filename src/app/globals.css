@@ -50,6 +50,14 @@ dialog:modal,
   overscroll-behavior: contain;
 }
 
+/*
+  La cámara ocupa toda la ventana: mientras está abierta no se reserva el hueco
+  de la barra de desplazamiento. Los demás modales lo conservan para no mover la página.
+*/
+html:has(dialog[data-camera-dialog]:modal) {
+  scrollbar-gutter: auto;
+}
+
 body {
   background: var(--color-background);
   color: var(--color-text-primary);

@@ -142,6 +142,7 @@ export function PhotoCapture({ onPhoto, onGallery, onClose }: {
   return (
     <dialog ref={dialogRef} aria-labelledby="photo-capture-title"
       className={styles.dialog}
+      data-camera-dialog=""
       onCancel={event => { event.preventDefault(); close(); }}>
       <header className={styles.header}>
         <div>
