@@ -325,3 +325,21 @@ for (const [width, height] of [
     }
   });
 }
+
+for (const [width, height, file] of [
+  [412, 780, '/login/phone.webp'],
+  [768, 1024, '/login/tablet.webp'],
+  [1366, 680, '/login/wide.webp'],
+] as const) {
+  test(`en ${width}x${height} el acceso solo descarga su foto`, async ({ page }) => {
+    const photos: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (/^\/login(\/|-bg)/.test(pathname)) photos.push(pathname);
+    });
+    await page.setViewportSize({ width, height });
+    await page.goto('/login');
+    await waitForHydration(page);
+    expect(photos).toEqual([file]);
+  });
+}
