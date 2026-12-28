@@ -237,6 +237,23 @@ El modo de desarrollo desregistra el service worker y limpia únicamente cachés
 estática/runtime: la instalación se valida con una compilación final local o
 Preview, sin borrar IndexedDB ni confundir emulación con un dispositivo físico.
 
+## Demostración pública
+
+`/demo` es una ruta pública fuera de los grupos autenticados. Su layout no monta
+sesión, Dexie, motor de sincronización ni registro del service worker: comparte
+con la aplicación solo piezas de presentación (`app-frame`, kit de UI, panel de
+clima) y lógica pura (sugerencias, filtros, fechas). Los datos ficticios de
+`src/lib/demo` viven en un reducer de React que sobrevive a la navegación entre
+secciones y se pierde al recargar. La fecha se calcula en el navegador, para que
+el prerenderizado no fije el día del build. No llama a `/api/*`, Cloudinary ni Neon,
+y no escribe en IndexedDB, almacenamiento web ni cookies. Un service worker ya
+instalado ignora `/demo` y `/demo/*`, así que no guarda sus páginas ni imágenes en
+Cache Storage (los estáticos compartidos de Next sí se cachean como siempre).
+
+`tests/unit/demo-isolation.test.ts` recorre el grafo de imports de la ruta y falla
+si alcanza alguno de esos módulos; `tests/e2e/demo.spec.ts` comprueba el
+comportamiento en el navegador.
+
 ## Recuperación y compatibilidad
 
 Los respaldos de PostgreSQL se cifran con age antes de subir a Drive. La política

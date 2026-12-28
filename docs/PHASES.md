@@ -20,7 +20,7 @@ son deterministas y locales, sin llamadas a modelos de lenguaje.
 | 5A — Invitaciones y cupo ADMIN | Lista funcionalmente; aceptación del propietario y protección transaccional del cupo de dos ADMIN, incluidas reservas vigentes | El cálculo de los siete días en servidor ya está integrado en develop; pendiente su promoción revisada a producción |
 | 5B — Seguridad e identidad | Lista en su alcance funcional, aceptado por el propietario: cambio de correo verificado y Turnstile operativos en producción | Las comprobaciones adicionales de permisos, política de imágenes y ensayo de reutilización real se siguen en 6, sin afirmar que ya se ejecutaron |
 | 5C — Baja de cuentas | Baja propia, administrativa e inventario de subidas integrados en develop mediante PR #20; staging migrado y limpieza sintética real comprobada; no habilitada en producción | Implementar ejecución periódica del worker y recepción fiable de la baja en otro dispositivo; validar Google y baja administrativa reales, subidas tardías y firmas anteriores al inventario; ensayar recuperación manual. El registro externo automático queda pospuesto. El cierre y la activación en producción se atenderán después en una rama aparte |
-| 6 — Experiencia y documentación | En proceso; contraseña por enlace, perfil compacto, Google simplificado y política nueva de contraseñas integrados en develop mediante PR #18/#19/#20; instalación desde Perfil mediante PR #21; bloqueo de scroll de fondo en modales (`globals.css`) implementado y pendiente de publicación | Validar primera asociación real con Google, experiencia Crear contraseña e instalación en teléfono físico; completar matriz de permisos y revocación, claridad de imágenes públicas y reutilización real de Turnstile; seguir el endurecimiento del canal temporal de recuperación ya existente en main, sin presentarlo como regresión de esta entrega; validar el scroll de modales en un iOS físico. Web Push se evalúa aparte |
+| 6 — Experiencia y documentación | En proceso; contraseña por enlace, perfil compacto, Google simplificado y política nueva de contraseñas integrados en develop mediante PR #18/#19/#20; instalación desde Perfil mediante PR #21; bloqueo de scroll de fondo en modales (`globals.css`) implementado y pendiente de publicación; rediseño para tablet y escritorio (navegación lateral, `/login` y pantallas principales, sin cambiar la experiencia móvil) implementado en local, pendiente de revisión y publicación | Validar primera asociación real con Google, experiencia Crear contraseña e instalación en teléfono físico; completar matriz de permisos y revocación, claridad de imágenes públicas y reutilización real de Turnstile; seguir el endurecimiento del canal temporal de recuperación ya existente en main, sin presentarlo como regresión de esta entrega; validar el scroll de modales en un iOS físico. Web Push se evalúa aparte |
 | 7 — Probador de avatar y clima | Probador (`/avatar`, sobre foto o avatar 2D) descartado definitivamente por falta de cómputo o GPU gratuita · Pronóstico diario por ciudad con Open-Meteo (`/api/weather/cities`, `/api/weather/forecast`, caché local en Dexie) integrado a las sugerencias de conjuntos, pendiente de publicación | Probador: sin seguimiento. Clima: validar el comportamiento en red móvil y confirmar cierre con el propietario |
 | 8 — Rendimiento y compatibilidad | En proceso; cámara móvil y recuperación del pipeline integradas; encuadre completo integrado en develop mediante PR #19, no promovido a main | Validación física del encuadre/lente en teléfonos, incluido iPhone, y mediciones de tiempo, memoria y calidad |
 
@@ -324,10 +324,11 @@ copia nueva por antigüedad menor de ocho días; la restauración de esa ejecuci
 no se solicitó. Sigue pendiente la copia previa a esta entrega. Esta preparación
 no autoriza por sí sola ejecutar migraciones, modificar secretos o fusionar main.
 
-Después de estabilizar la entrega, evaluar una demo pública separada con diez
-prendas sintéticas, fotos optimizadas, calendario y clima de ejemplo. No abrir
-el registro real ni usar datos de usuarios para la demo. La distribución de
-categorías se confirmará al diseñarla. El clima con Open-Meteo ya está integrado
+La demostración pública `/demo` está implementada en local, pendiente de revisión
+y publicación: armario, conjuntos, sugerencias con clima de ejemplo y calendario
+sobre datos ficticios en memoria, con fotos WebP locales y acceso desde `/login` y
+`/about`. No abre el registro real ni usa datos de usuarios. Autoría y licencia
+de cada foto están en [STACK.md](STACK.md). El clima con Open-Meteo ya está integrado
 (fila 7); sus condiciones se revisaron el 2026-12-27 (uso no comercial con
 atribución; un uso comercial requeriría un plan de pago). Priorizar reglas deterministas para ropa según temperatura, lluvia y
 viento. Los modelos pequeños siguen siendo una propuesta posterior: MiniLM
