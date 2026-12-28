@@ -22,6 +22,16 @@ const InstallContext = createContext<InstallState | null>(null);
 const subscribeToFrameChanges = () => () => undefined;
 const isEmbedded = () => window.self !== window.top;
 
+let earlyPrompt: InstallPromptEvent | null = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (event) => {
+    const candidate = event as Partial<InstallPromptEvent>;
+    if (typeof candidate.prompt !== 'function' || !candidate.userChoice) return;
+    event.preventDefault();
+    earlyPrompt = event as InstallPromptEvent;
+  });
+}
+
 /** Capture the one-shot event before the user navigates to Profile. No storage or network. */
 export function PwaInstallProvider({ children }: { children: ReactNode }) {
   const pending = useRef<InstallPromptEvent | null>(null);
@@ -38,11 +48,13 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
       const candidate = event as Partial<InstallPromptEvent>;
       if (typeof candidate.prompt !== 'function' || !candidate.userChoice) return;
       event.preventDefault();
+      earlyPrompt = null;
       pending.current = event as InstallPromptEvent;
       setAvailable(true);
       setMessage(null);
     };
     const onInstalled = () => {
+      earlyPrompt = null;
       pending.current = null;
       setAvailable(false);
       setInstalled(true);
@@ -53,6 +65,11 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
 
     syncDisplay();
     detectDevice();
+    if (earlyPrompt && !pending.current) {
+      pending.current = earlyPrompt;
+      earlyPrompt = null;
+      setAvailable(true);
+    }
     display.addEventListener('change', syncDisplay);
     window.addEventListener('beforeinstallprompt', onPrompt);
     window.addEventListener('appinstalled', onInstalled);
@@ -67,6 +84,7 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
     const event = pending.current;
     if (!event) return;
     // Consume before awaiting: a prompt cannot be reused, including after dismissal.
+    earlyPrompt = null;
     pending.current = null;
     setAvailable(false);
     setBusy(true);

@@ -25,7 +25,7 @@ export function DemoOutfitPhotos({ garments }: { garments: readonly Garment[] })
     <ul className={PHOTO_AREA}>
       {garments.slice(0, 4).map((garment) => (
         <li key={garment.id} className="relative min-h-0 min-w-0 overflow-hidden rounded-2xl bg-surface">
-          <DemoPhoto garment={garment} className="absolute inset-0 h-full w-full object-contain p-2 pb-7" />
+          <DemoPhoto garment={garment} eager className="absolute inset-0 h-full w-full object-contain p-2 pb-7" />
           <span className="absolute bottom-1.5 left-1.5 rounded-full bg-surface/95 px-2 py-1 text-[11px] font-semibold text-text-primary">
             {CATEGORY_LABELS[garment.category] ?? garment.category}
           </span>
