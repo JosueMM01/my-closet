@@ -67,7 +67,7 @@ test.describe('Armario', () => {
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('¿Seguro que quieres eliminar "Camiseta gris"?');
-    await expect(dialog).toContainText('La prenda y su fotografía asociada se eliminarán de forma definitiva.');
+    await expect(dialog).toContainText('La prenda se eliminará de forma definitiva, junto con su fotografía si ninguna otra prenda la usa.');
     await expect(dialog.getByRole('button', { name: 'Eliminar', exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
 
