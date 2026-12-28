@@ -17,6 +17,10 @@ import { GarmentCard } from '@/components/garment-card';
 import { ArchiveIcon, HangerIcon, PlusIcon, SearchIcon } from '@/components/icons';
 import { Button, Chip, EmptyState, TextInput } from '@/components/ui';
 
+/** Columnas compartidas por la rejilla y su esqueleto de carga. */
+const GRID_CLASSES =
+  'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 tablet:grid-cols-4 desktop:xl:grid-cols-5';
+
 export default function WardrobePage() {
   const { profile } = useSession();
   const [filters, setFilters] = useState<WardrobeFilters>(EMPTY_FILTERS);
@@ -39,49 +43,52 @@ export default function WardrobePage() {
 
   return (
     <div>
-      {/* Encabezado */}
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-4xl font-semibold tracking-tight text-text-primary">Armario</h1>
-          <p className="mt-1 text-sm text-text-secondary" data-testid="wardrobe-count">
-            {filtered.length} {filtered.length === 1 ? 'prenda' : 'prendas'}
-          </p>
+      <div className="desktop:mb-5 desktop:grid desktop:grid-cols-[1fr_auto_minmax(0,26rem)] desktop:items-center desktop:gap-x-3">
+        {/* Encabezado */}
+        <div className="mb-6 flex items-center justify-between desktop:contents">
+          <div>
+            <h1 className="text-4xl font-semibold tracking-tight text-text-primary">Armario</h1>
+            <p className="mt-1 text-sm text-text-secondary" data-testid="wardrobe-count">
+              {filtered.length} {filtered.length === 1 ? 'prenda' : 'prendas'}
+            </p>
+          </div>
+          <div className="flex gap-3 text-text-primary desktop:col-start-2">
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              aria-label="Filtros"
+              data-testid="wardrobe-filters-toggle"
+              className="flex items-center justify-center relative hover:text-primary transition-colors desktop:h-12 desktop:gap-2 desktop:rounded-full desktop:border desktop:border-border desktop:bg-surface desktop:px-5 desktop:hover:bg-surface-alt"
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+              <span className="hidden text-sm font-semibold desktop:inline">Filtros</span>
+              {filterCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-primary" />
+              )}
+            </button>
+          </div>
         </div>
-        <div className="flex gap-3 text-text-primary">
-          <button
-            type="button"
-            onClick={() => setShowFilters((v) => !v)}
-            aria-label="Filtros"
-            data-testid="wardrobe-filters-toggle"
-            className="flex items-center justify-center relative hover:text-primary transition-colors"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-            {filterCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-primary" />
-            )}
-          </button>
-        </div>
-      </div>
 
-      {/* Búsqueda */}
-      <div className="mb-5 relative">
-        <SearchIcon
-          size={20}
-          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-text-muted"
-        />
-        <TextInput
-          type="search"
-          placeholder="Buscar en mi armario"
-          value={filters.keyword}
-          onChange={(e) => update({ keyword: e.target.value })}
-          className="pl-12 bg-surface-alt border-transparent rounded-full h-12 shadow-none focus:bg-surface focus:border-border"
-          aria-label="Buscar prendas"
-          data-testid="wardrobe-search"
-        />
+        {/* Búsqueda */}
+        <div className="mb-5 relative desktop:col-start-3 desktop:mb-0">
+          <SearchIcon
+            size={20}
+            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-text-muted"
+          />
+          <TextInput
+            type="search"
+            placeholder="Buscar en mi armario"
+            value={filters.keyword}
+            onChange={(e) => update({ keyword: e.target.value })}
+            className="pl-12 bg-surface-alt border-transparent rounded-full h-12 shadow-none focus:bg-surface focus:border-border"
+            aria-label="Buscar prendas"
+            data-testid="wardrobe-search"
+          />
+        </div>
       </div>
 
       {/* Quick category pills */}
-      <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto pb-1">
+      <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto pb-1 tablet:flex-wrap">
         <Chip
           active={!filters.category}
           onClick={() => update({ category: null })}
@@ -185,7 +192,7 @@ export default function WardrobePage() {
 
       {/* Grid */}
       {garments === undefined ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className={GRID_CLASSES}>
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="card-surface aspect-[4/5] animate-pulse rounded-2xl" />
           ))}
@@ -211,10 +218,7 @@ export default function WardrobePage() {
           description="Prueba con otra búsqueda o quita algunos filtros."
         />
       ) : (
-        <div
-          className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4"
-          data-testid="wardrobe-grid"
-        >
+        <div className={GRID_CLASSES} data-testid="wardrobe-grid">
           {filtered.map((garment) => (
             <GarmentCard key={garment.id} garment={garment} />
           ))}
@@ -228,7 +232,7 @@ function FilterRow({ label, children }: { label: string; children: React.ReactNo
   return (
     <div>
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">{label}</p>
-      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">{children}</div>
+      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 tablet:flex-wrap">{children}</div>
     </div>
   );
 }
