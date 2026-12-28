@@ -21,6 +21,8 @@ export function GarmentCard({ garment }: { garment: Garment }) {
             rounded="rounded-2xl"
             className={clsx(
               'h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]',
+              // Desde tablet la prenda se ve entera sobre el fondo suave.
+              'tablet:object-contain tablet:p-2',
               garment.archived && 'opacity-50',
             )}
             iconSize={32}

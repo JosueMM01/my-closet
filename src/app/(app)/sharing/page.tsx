@@ -105,11 +105,11 @@ export default function SharingPage() {
   }
 
   return (
-    <div className="mx-auto max-w-xl space-y-5">
+    <div className="mx-auto max-w-xl space-y-5 tablet:max-w-2xl desktop:grid desktop:max-w-5xl desktop:grid-cols-[20rem_minmax(0,1fr)] desktop:items-start desktop:gap-x-8 desktop:gap-y-5 desktop:space-y-0">
       <StatusToast message={shareStatus} onDismiss={dismissShareStatus} />
-      <h1 className="font-heading text-2xl">Compartir armario</h1>
+      <h1 className="font-heading text-2xl desktop:col-span-2">Compartir armario</h1>
 
-      <section className="card-surface p-5">
+      <section className="card-surface p-5" data-testid="share-invite">
         <h2 className="mb-1 font-heading text-base">Compartir acceso</h2>
         <p className="mb-4 text-sm text-text-secondary">Invita a alguien a ver o gestionar tu armario completo.</p>
         <Button type="button" onClick={() => setInviteOpen(true)} disabled={!online}>Nueva invitación</Button>
@@ -151,7 +151,7 @@ export default function SharingPage() {
 
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3" data-testid="share-list">
         <h2 className="font-heading text-base">Invitaciones activas</h2>
         {shares === undefined ? (
           <div className="card-surface h-20 animate-pulse" />

@@ -295,10 +295,12 @@ describe('callback de Google', () => {
   });
 
   it('regresa a una ruta interna tras Google y rechaza retornos externos', async () => {
-    const invalidStart = await start(new Request(
-      'http://localhost/api/auth/google/start?intent=login&returnTo=https%3A%2F%2Fevil.example',
-    ));
-    expect(invalidStart.status).toBe(400);
+    for (const target of ['https://evil.example', '//evil.example', '/\t/evil.example', '/.//evil.example']) {
+      const invalidStart = await start(new Request(
+        `http://localhost/api/auth/google/start?intent=login&returnTo=${encodeURIComponent(target)}`,
+      ));
+      expect(invalidStart.status).toBe(400);
+    }
 
     const user = await createUser({
       email: 'return@example.test',
@@ -324,6 +326,26 @@ describe('callback de Google', () => {
     const response = await callback(callbackRequest(cookieState.get(GOOGLE_FLOW_COOKIES.state)));
     expect(response.headers.get('location'))
       .toBe('http://localhost/share/wardrobe/abcdef0123456789abcdef0123456789');
+  });
+
+  it('ignora una cookie de retorno que apunta fuera de la aplicación', async () => {
+    const user = await createUser({
+      email: 'cookie@example.test',
+      displayName: 'Cookie',
+      passwordHash: 'password-hash',
+    });
+    await linkGoogleAccount({
+      userId: user.id,
+      providerSubject: 'cookie-subject',
+      providerEmail: user.email,
+    });
+    setFlow('login');
+    cookieState.set(GOOGLE_FLOW_COOKIES.returnTo, '/\t/evil.example');
+    getGoogleIdentityFromCode.mockResolvedValue({ subject: 'cookie-subject', email: user.email });
+
+    const response = await callback(callbackRequest());
+
+    expect(response.headers.get('location')).toBe('http://localhost/');
   });
 
   it('deniega una cuenta vinculada que fue deshabilitada', async () => {

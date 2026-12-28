@@ -47,10 +47,10 @@ function securityHeaders(): Record<string, string> {
 const nextConfig: NextConfig = {
   serverExternalPackages: ['better-sqlite3'],
   images: {
-    // Las fotos de prendas se sirven como blobs locales o vía API propia.
-    remotePatterns: usesCloudinary
-      ? [{ protocol: 'https', hostname: 'res.cloudinary.com' }]
-      : [],
+    // Las fotos de prendas se sirven como blobs locales o vía API propia y no
+    // pasan por el optimizador: solo se admiten las imágenes del carrusel.
+    localPatterns: [{ pathname: '/item-*.jpg', search: '' }],
+    remotePatterns: [],
   },
   async headers() {
     return [

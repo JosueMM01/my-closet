@@ -229,7 +229,13 @@ export function GarmentForm({
       : null;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-6 desktop:grid desktop:grid-cols-2 desktop:items-start desktop:gap-8 desktop:space-y-0"
+      noValidate
+    >
+      {/* Columna de la foto. Sin sticky: atraparía el editor de recorte en otro contexto de apilado. */}
+      <div className="space-y-6">
       <div className="-mx-4 md:mx-0">
         <div className="relative">
           <button
@@ -356,9 +362,12 @@ export function GarmentForm({
         </label>
       </div>
 
+      </div>
+
+      <div className="space-y-6">
       <div>
         <p className="mb-2 text-sm font-semibold text-text-primary">Categoría</p>
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 desktop:flex-wrap desktop:overflow-visible">
           {GARMENT_CATEGORIES.map((category) => (
             <Chip
               key={category}
@@ -528,6 +537,7 @@ export function GarmentForm({
         >
           {garment ? 'Guardar cambios' : 'Guardar prenda'}
         </Button>
+      </div>
       </div>
     </form>
   );

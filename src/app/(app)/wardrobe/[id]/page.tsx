@@ -43,7 +43,7 @@ export default function GarmentDetailPage() {
 
   if (garment === undefined) {
     return (
-      <div className="card-surface mx-auto aspect-[4/5] max-w-sm animate-pulse" aria-label="Cargando" />
+      <div className="card-surface mx-auto aspect-[4/5] max-w-sm animate-pulse tablet:aspect-[2/1] tablet:max-w-3xl desktop:max-w-5xl" aria-label="Cargando" />
     );
   }
   if (!garment || garment.deletedAt) {
@@ -90,7 +90,7 @@ export default function GarmentDetailPage() {
   }
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-xl tablet:max-w-3xl desktop:max-w-5xl">
       <StatusToast message={shareStatus} onDismiss={dismissShareStatus} />
       <div className="mb-4 flex items-center justify-between">
         <button
@@ -140,17 +140,20 @@ export default function GarmentDetailPage() {
         </div>
       </div>
 
-      <div className="card-surface overflow-hidden" data-testid="garment-detail">
-        <div className="aspect-[4/3] w-full bg-surface-alt">
+      <div
+        className="card-surface overflow-hidden tablet:grid tablet:grid-cols-2 tablet:items-start desktop:grid-cols-[minmax(0,11fr)_minmax(0,10fr)]"
+        data-testid="garment-detail"
+      >
+        <div className="aspect-[4/3] w-full bg-surface-alt tablet:aspect-square tablet:p-4" data-testid="garment-detail-photo">
           <GarmentPhoto
             imageId={garment.photoId}
             alt={garment.name ?? categoryLabel}
             rounded="rounded-none"
-            className="h-full w-full object-cover"
+            className="h-full w-full object-cover tablet:object-contain"
             iconSize={48}
           />
         </div>
-        <div className="space-y-5 p-5">
+        <div className="space-y-5 p-5 desktop:p-8">
           <div>
             <h1 className="font-heading text-2xl" data-testid="garment-name">
               {garment.name ?? 'Sin nombre'}

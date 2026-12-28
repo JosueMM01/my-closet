@@ -1,6 +1,6 @@
 # Stack de My Closet
 
-Actualización: 2026-10-18. Las versiones ejecutables están en `package.json`
+Actualización: 2026-12-27. Las versiones ejecutables están en `package.json`
 y `pnpm-lock.yaml`; este documento resume sus funciones y entornos.
 
 ## Tecnologías
@@ -8,21 +8,21 @@ y `pnpm-lock.yaml`; este documento resume sus funciones y entornos.
 | Área | Tecnología | Versión fijada o familia |
 |---|---|---|
 | Runtime | Node.js LTS | 24.13.0 en archivos de versión y CI; engines >=24.13.0 |
-| Gestor de paquetes | pnpm | 12.14.0, resuelta desde el tag estable latest y fijada en packageManager |
-| Framework | Next.js App Router | 16.3.1 |
-| Interfaz | React / React DOM | 19.2.8 |
+| Gestor de paquetes | pnpm | 12.30.1, resuelta desde el tag estable latest y fijada en packageManager |
+| Framework | Next.js App Router | 16.5.3 |
+| Interfaz | React / React DOM | 19.3.1 |
 | Lenguaje | TypeScript estricto | 5.9.3 |
 | Estilos | Tailwind CSS | 4.x |
-| Base y migraciones | Drizzle ORM / Drizzle Kit | 0.45.2 / 0.31.10 |
+| Base y migraciones | Drizzle ORM / Drizzle Kit | 0.45.4 / 0.31.11 |
 | PostgreSQL | Neon / postgres.js | PostgreSQL 18 en producción / 3.4.9 |
-| Base aislada | better-sqlite3 | 13.0.3 |
-| Offline | Dexie / dexie-react-hooks | 4.4.5 / 4.4.0 |
-| Validación | Zod | 4.4.3 |
-| OAuth y criptografía JOSE | jose | 6.2.9 |
-| Correo | Nodemailer | 9.0.5 |
+| Base aislada | better-sqlite3 | 13.2.0 |
+| Offline | Dexie / dexie-react-hooks | 4.4.7 / 4.4.0 |
+| Validación | Zod | 4.6.7 |
+| OAuth y criptografía JOSE | jose | 6.3.1 |
+| Correo | Nodemailer | 10.6.11 |
 | Eliminación de fondo | IMG.LY background-removal | 1.7.0 |
 | Inferencia en navegador | ONNX Runtime Web | 1.21.0 |
-| Pruebas unitarias e integración | Vitest | 4.1.10 |
+| Pruebas unitarias e integración | Vitest | 4.1.12 |
 | E2E | Playwright | 1.62.1 |
 
 La versión de pnpm se fija de forma exacta para evitar cambios de herramienta
@@ -72,21 +72,45 @@ no una cantidad histórica escrita en el README.
 
 ## Licencias y assets
 
-Las imágenes demo en `public/demo/` proceden de Unsplash bajo Unsplash License.
-Se descargan para desarrollo local y no son necesarias en producción.
+Las fotografías de `public/demo/` alimentan la demostración pública `/demo`, por lo
+que sí se publican en producción. Son recortes WebP de 480 x 600 con canal alfa,
+sin metadatos y de 70 KB como máximo. El fondo se eliminó en local con el modelo
+de la propia app (el mismo del alta de prendas), seguido de limpieza manual con
+`sharp` (perchas, soportes, restos de escena, etiquetas y marcas visibles). Los
+originales no se versionan. Licencia y autoría consultadas el 2026-12-27:
+[Unsplash License](https://unsplash.com/license) y
+[Pexels License](https://www.pexels.com/license/).
 
-| Archivo | Identificador de origen Unsplash |
-|---|---|
-| `tshirt-white.jpg` | `photo-1521572163474-6864f9cf17ab` |
-| `dress-floral.jpg` | `photo-1595777457583-95e059d581b8` |
-| `denim-jacket.jpg` | `photo-1576871337622-98d48d1cf531` |
-| `leather-jacket.jpg` | `photo-1551028719-00167b16eac5` |
-| `knit-sweater.jpg` | `photo-1434389677669-e08b4cac3105` |
-| `sneakers.jpg` | `photo-1549298916-b41d501d3772` |
-| `boots.jpg` | `photo-1533867617858-e7b97e060509` |
-| `handbag.jpg` | `photo-1584917865442-de89df76afd3` |
-| `blouse-beige.jpg` | `photo-1564257631407-4deb1f99d992` |
-| `trench-coat.jpg` | `photo-1591047139829-d91aecb6caea` |
+| Archivo | Muestra | Autoría | Licencia | Origen |
+|---|---|---|---|---|
+| `camiseta-blanca.webp` | Camiseta blanca | mockupbee | Unsplash License | [Unsplash `4rUYuwJ2vGw`](https://unsplash.com/photos/4rUYuwJ2vGw) |
+| `camisa-de-lino.webp` | Camisa de lino sin cuello | dayong tien | Pexels License | [Pexels `22441292`](https://www.pexels.com/photo/shirt-on-hanger-on-branch-22441292/) |
+| `jersey-de-rayas.webp` | Jersey de rayas doblado | Dom J | Pexels License | [Pexels `45982`](https://www.pexels.com/photo/gray-and-black-striped-crew-neck-top-45982/) |
+| `vaqueros-azules.webp` | Vaqueros rectos | Pesce Huang | Unsplash License | [Unsplash `nC4-PXzKZcI`](https://unsplash.com/photos/nC4-PXzKZcI) |
+| `pantalon-negro.webp` | Pantalón negro doblado | TuanAnh Blue | Unsplash License | [Unsplash `h6PKsr0wDH4`](https://unsplash.com/photos/h6PKsr0wDH4) |
+| `vestido-rojo.webp` | Vestido rojo | Marcelo Verfe | Pexels License | [Pexels `19895956`](https://www.pexels.com/photo/red-dress-on-hanger-19895956/) |
+| `americana-negra.webp` | Americana negra | Victoria Priessnitz | Unsplash License | [Unsplash `VsCBt8j-qg4`](https://unsplash.com/photos/VsCBt8j-qg4) |
+| `botin-de-cuero.webp` | Botín de cuero | roberto saborizado | Unsplash License | [Unsplash `o1P_ylA6t3k`](https://unsplash.com/photos/o1P_ylA6t3k) |
+| `zapatillas-camel.webp` | Zapatillas camel | Ishaan Aggarwal | Pexels License | [Pexels `7926150`](https://www.pexels.com/photo/brown-and-white-sneakers-on-white-background-7926150/) |
+| `bolso-granate.webp` | Bolso de asa granate | Muneeb Malhotra | Pexels License | [Pexels `22434764`](https://www.pexels.com/photo/red-bag-on-white-background-22434764/) |
+| `gafas-redondas.webp` | Gafas de sol redondas | Alondra Lucia | Unsplash License | [Unsplash `tUyg4nIQHPk`](https://unsplash.com/photos/tUyg4nIQHPk) |
+| `sombrero-de-paja.webp` | Sombrero de paja | Debby Hudson | Unsplash License | [Unsplash `nEhiF06YDRM`](https://unsplash.com/photos/nEhiF06YDRM) |
+
+El pronóstico procede de Open-Meteo: su plan gratuito es solo para uso no
+comercial, por debajo de 10.000 llamadas al día, y los datos tienen licencia
+[CC BY 4.0](https://open-meteo.com/en/licence), que pide un enlace de atribución
+junto a ellos. Las IP compartidas de proveedores como Vercel pueden limitarse
+antes ([términos](https://open-meteo.com/en/terms), revisados el 2026-12-27).
+
+Fotos de la pantalla de acceso (`public/login/`):
+
+| Archivo | Uso | Autoría | Licencia | Origen |
+|---|---|---|---|---|
+| `phone.webp` | Teléfono | Thom Bradley | [Unsplash License](https://unsplash.com/license) | [Unsplash `mwa_nzFpnJw`](https://unsplash.com/photos/clothing-racks-with-neutral-toned-garments-mwa_nzFpnJw), recortada y convertida a WebP |
+
+`tablet.webp` (tablet vertical) y `wide.webp` (pantallas apaisadas) son recortes de
+`public/login-bg.jpg`, que ya estaba en el repositorio y cuyo origen sigue sin
+documentar. El original se conserva, aunque la app ya no lo referencia.
 
 Los iconos de la app son obra propia, generados por `scripts/generate-icons.mjs`
 a partir de `public/icon.svg`.

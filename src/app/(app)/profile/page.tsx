@@ -21,6 +21,7 @@ import { ProfileAvatar } from '@/components/profile-avatar';
 import { ProfileGoogle } from '@/components/profile-google';
 import { ProfileAccountDeletion } from '@/components/profile-account-deletion';
 import { ProfileInstallApp } from '@/components/pwa-install';
+import { WeatherSettings } from '@/components/weather';
 import { PencilIcon, ShareIcon } from '@/components/icons';
 import { Button, Field, PasswordInput, TextInput } from '@/components/ui';
 import { VerificationCodeInput } from '@/components/verification-code-input';
@@ -289,7 +290,7 @@ export default function ProfilePage() {
         </section>
       ) : null}
 
-      <div role="tablist" aria-label="Secciones del perfil" className="flex rounded-full bg-surface-alt p-1">
+      <div role="tablist" aria-label="Secciones del perfil" className="flex rounded-full bg-surface-alt p-1 tablet:mx-auto tablet:max-w-lg">
         {tabs.map((tab, index) => (
           <button key={tab.id} id={`profile-tab-${tab.id}`} type="button" role="tab"
             aria-selected={activeTab === tab.id} aria-controls={`profile-panel-${tab.id}`} tabIndex={activeTab === tab.id ? 0 : -1}
@@ -311,7 +312,7 @@ export default function ProfilePage() {
         ))}
       </div>
 
-      <div id="profile-panel-security" role="tabpanel" aria-labelledby="profile-tab-security" hidden={activeTab !== 'security'} className="space-y-5">
+      <div id="profile-panel-security" role="tabpanel" aria-labelledby="profile-tab-security" hidden={activeTab !== 'security'} className="space-y-5 tablet:mx-auto tablet:max-w-2xl">
       <section className="card-surface p-5 sm:p-6" aria-labelledby="connected-title">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -447,7 +448,8 @@ export default function ProfilePage() {
       </div> : null}
 
       <div id="profile-panel-profile" role="tabpanel" aria-labelledby="profile-tab-profile" hidden={activeTab !== 'profile'}>
-      <div className="grid gap-5 md:grid-cols-2">
+      {/* El clima ocupa dos filas para que Datos y Compartir queden apilados junto a él. */}
+      <div className="grid items-start gap-5 md:grid-cols-2 tablet:grid-rows-[auto_1fr] tablet:[&>*:nth-child(2)]:row-span-2">
         <section className="card-surface p-5">
           <h2 className="font-heading text-base">Tus datos en este dispositivo</h2>
           <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
@@ -462,7 +464,7 @@ export default function ProfilePage() {
           </p>
         </section>
 
-        <ProfileInstallApp />
+        <WeatherSettings userId={userId} />
 
         <section className="card-surface p-5">
           <h2 className="font-heading text-base">Compartir</h2>
@@ -477,11 +479,12 @@ export default function ProfilePage() {
             Gestionar accesos
           </Link>
         </section>
+        <ProfileInstallApp />
       </div>
 
       </div>
 
-      <Button variant="secondary" className="w-full" onClick={handleLogout} data-testid="logout">
+      <Button variant="secondary" className="w-full tablet:mx-auto tablet:flex tablet:max-w-xs" onClick={handleLogout} data-testid="logout">
         Cerrar sesión
       </Button>
       <p className="pb-4 text-center text-xs text-text-muted">

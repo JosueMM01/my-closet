@@ -19,6 +19,19 @@ export async function waitForHydration(page: Page): Promise<void> {
   await page.waitForTimeout(400);
 }
 
+/**
+ * Fecha `YYYY-MM-DD` según el reloj local del navegador, como la usa la app.
+ * `toISOString()` da la fecha UTC y adelanta un día por la tarde en América.
+ */
+export async function localDate(page: Page, offsetDays = 0): Promise<string> {
+  return page.evaluate((offset) => {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }, offsetDays);
+}
+
 /** Registra una cuenta nueva y espera el home con saludo. */
 export async function registerAndLogin(page: Page, displayName = 'María'): Promise<string> {
   const email = uniqueEmail();

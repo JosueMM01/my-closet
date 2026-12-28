@@ -1,6 +1,6 @@
 # Fases de My Closet
 
-Actualización: 2026-11-10. Este archivo conserva el plan público del proyecto.
+Actualización: 2026-12-27. Este archivo conserva el plan público del proyecto.
 La implementación, la integración, la publicación y la validación en uso son
 estados distintos; aprobar CI no cierra por sí solo una fase.
 
@@ -19,9 +19,9 @@ son deterministas y locales, sin llamadas a modelos de lenguaje.
 | 4B — Publicación OAuth | Lista: páginas públicas y cliente de respaldos publicados; renovación comprobada | Seguimiento del propietario: atender fallos de autorización y mantener permisos y textos públicos vigentes; no bloquea el cierre de esta entrega |
 | 5A — Invitaciones y cupo ADMIN | Lista funcionalmente; aceptación del propietario y protección transaccional del cupo de dos ADMIN, incluidas reservas vigentes | El cálculo de los siete días en servidor ya está integrado en develop; pendiente su promoción revisada a producción |
 | 5B — Seguridad e identidad | Lista en su alcance funcional, aceptado por el propietario: cambio de correo verificado y Turnstile operativos en producción | Las comprobaciones adicionales de permisos, política de imágenes y ensayo de reutilización real se siguen en 6, sin afirmar que ya se ejecutaron |
-| 5C — Baja de cuentas | Baja propia, administrativa e inventario de subidas integrados en develop mediante PR #20; staging migrado y limpieza sintética real comprobada; no habilitada en producción | Implementar ejecución periódica del worker y recepción fiable de la baja en otro dispositivo; validar Google y baja administrativa reales, subidas tardías y firmas anteriores al inventario; ensayar recuperación manual. El registro externo automático queda pospuesto |
-| 6 — Experiencia y documentación | En proceso; contraseña por enlace, perfil compacto, Google simplificado y política nueva de contraseñas integrados en develop mediante PR #18/#19/#20 | Validar primera asociación real con Google y experiencia Crear contraseña; completar matriz de permisos y revocación, claridad de imágenes públicas y reutilización real de Turnstile; resolver o aceptar explícitamente el canal temporal de recuperación antes de producción; corregir scroll de fondo en modales. Web Push se evalúa aparte |
-| 7 — Avatar personalizable | Pendiente; siguiente objetivo prioritario del propietario | Prototipo local medido, controles de personalización y decisión de viabilidad |
+| 5C — Baja de cuentas | Baja propia, administrativa e inventario de subidas integrados en develop mediante PR #20; staging migrado y limpieza sintética real comprobada; no habilitada en producción | Implementar ejecución periódica del worker y recepción fiable de la baja en otro dispositivo; validar Google y baja administrativa reales, subidas tardías y firmas anteriores al inventario; ensayar recuperación manual. El registro externo automático queda pospuesto. El cierre y la activación en producción se atenderán después en una rama aparte |
+| 6 — Experiencia y documentación | En proceso; contraseña por enlace, perfil compacto, Google simplificado y política nueva de contraseñas integrados en develop mediante PR #18/#19/#20; instalación desde Perfil mediante PR #21; bloqueo de scroll de fondo en modales (`globals.css`) implementado y pendiente de publicación; rediseño para tablet y escritorio (navegación lateral, `/login` y pantallas principales, sin cambiar la experiencia móvil) implementado en local, pendiente de revisión y publicación | Validar primera asociación real con Google, experiencia Crear contraseña e instalación en teléfono físico; completar matriz de permisos y revocación, claridad de imágenes públicas y reutilización real de Turnstile; seguir el endurecimiento del canal temporal de recuperación ya existente en main, sin presentarlo como regresión de esta entrega; validar el scroll de modales en un iOS físico. Web Push se evalúa aparte |
+| 7 — Probador de avatar y clima | Probador (`/avatar`, sobre foto o avatar 2D) descartado definitivamente por falta de cómputo o GPU gratuita · Pronóstico diario por ciudad con Open-Meteo (`/api/weather/cities`, `/api/weather/forecast`, caché local en Dexie) integrado a las sugerencias de conjuntos, pendiente de publicación | Probador: sin seguimiento. Clima: validar el comportamiento en red móvil y confirmar cierre con el propietario |
 | 8 — Rendimiento y compatibilidad | En proceso; cámara móvil y recuperación del pipeline integradas; encuadre completo integrado en develop mediante PR #19, no promovido a main | Validación física del encuadre/lente en teléfonos, incluido iPhone, y mediciones de tiempo, memoria y calidad |
 
 La simplificación de acceso Google y la reorganización del perfil están
@@ -241,12 +241,13 @@ ni de dispositivos offline; el origen actual se limpia tras recargar, antes del 
 
 ## Orden de entrega
 
-La rama local `feat/profile-pwa-install` añade instalación desde Perfil: guarda
+El PR #21, `feat/profile-pwa-install` → `develop`, integra instalación desde Perfil: guarda
 en memoria el aviso de Chromium antes de navegar al perfil, lo consume una sola
 vez y ofrece instrucciones cuando no hay instalador nativo. En iPhone/iPad guía
 por Safari y «Añadir a pantalla de inicio»; al ejecutarse en modo app oculta la
 oferta. No cambia sesiones, IndexedDB, sincronización, manifest ni service worker.
-No está publicada ni incluida todavía en el PR #17. La instalación nativa en
+Está publicada en develop e incluida en el PR #17, que sigue en borrador sin
+fusionar a main. La instalación nativa en
 teléfonos reales sigue pendiente, aunque los eventos se puedan probar simulados.
 Validación local: TypeScript, lint y build aprobados; Vitest 410 aprobadas y
 30 contratos PostgreSQL omitidos en esta ejecución general (su ensayo separado
@@ -255,6 +256,33 @@ previo no se repitió para el botón). Los 48 E2E seleccionados pasan sin omitid
 en Chromium móvil emulado y escritorio. El primer intento no abrió el navegador
 por una ruta local inexistente; la repetición usa el Chromium ya instalado,
 sin cambiar pruebas ni expectativas para ocultar ese fallo de entorno.
+
+Preparación posterior del botón: `fix/profile-install-layout` reorganiza las
+tarjetas y mantiene una acción visible cuando el navegador no ofrece instalación.
+En simuladores que incrustan el perfil en un iframe, ofrece abrirlo en una pestaña
+propia, sin simular un instalador ni relajar CSP o X-Frame-Options. Se comprobó
+en Brave real la apertura desde ese enlace y la oferta nativa a ancho móvil;
+esto no equivale a una instalación terminada en un teléfono físico. Se reinició
+la compilación local con configuración SQLite/imagen local y correo desactivado,
+limpiando solo las cachés estática/runtime mediante el modo de desarrollo; no se
+borraron IndexedDB, outbox ni cachés de fotos/modelos. El archivo de configuración
+de esa prueba queda ignorado por Git y nunca debe subirse como configuración real.
+Los ajustes permanecen locales hasta su aprobación e integración; la rama tiene
+el auto-deployment desactivado para no crear otro Preview.
+La repetición completa terminó con 62/62 E2E aprobadas, sin reintentos ni omitidas
+(31 por tamaño), más typecheck, lint, build y 34 pruebas de respaldo, migración
+SQLite y reglas de despliegue. El fixture embebido reproduce la extensión solo
+en el navegador aislado del test; las cabeceras reales conservan `DENY` y
+`frame-ancestors 'none'`. Las ejecuciones iniciales del fixture fallaron por las
+protecciones de incrustación y por omitir UTF-8 en su HTML; se corrigió la fixture,
+no las expectativas ni la seguridad de la aplicación. No es una prueba de Google,
+SMTP o Cloudinary reales ni de instalación física.
+
+El candidato remoto `d856ee8` tiene CI aprobado: calidad/build, PostgreSQL y
+154 E2E aprobadas con 6 omitidas. Los ajustes locales necesitan su propio CI
+después de publicarse; no heredan ese resultado. Producción sigue en `4b760a4`.
+El probador de la fase 7 queda descartado definitivamente por falta de cómputo
+o GPU gratuita; no se retoma.
 
 La inspección de producción confirmó que aún no existen las tablas de `0006` y
 `0007`. Deben migrarse antes de servir el código nuevo, incluso con bajas apagadas:
@@ -296,15 +324,17 @@ copia nueva por antigüedad menor de ocho días; la restauración de esa ejecuci
 no se solicitó. Sigue pendiente la copia previa a esta entrega. Esta preparación
 no autoriza por sí sola ejecutar migraciones, modificar secretos o fusionar main.
 
-Después de estabilizar la entrega y el avatar, evaluar una demo pública separada
-con diez prendas sintéticas y fotos optimizadas, calendario y avatar de ejemplo.
-No abrir el registro real ni usar datos de usuarios para la demo. La distribución
-de categorías se confirmará al diseñarla. Clima y modelos pequeños son propuestas
-posteriores, no dependencias nuevas de esta entrega: evaluar Open-Meteo para uso
-no comercial con atribución y ubicación consentida/aproximada; priorizar reglas
-deterministas para ropa según temperatura, lluvia y viento. MiniLM cuantizado
-(aprox. 23 MB, Apache-2.0) es solo un candidato para búsqueda de texto, sujeto a
-mediciones y validación de español. El cambio de modelo de quitar fondo se pospone.
+La demostración pública `/demo` está implementada en local, pendiente de revisión
+y publicación: armario, conjuntos, sugerencias con clima de ejemplo y calendario
+sobre datos ficticios en memoria, con fotos WebP locales y acceso desde `/login` y
+`/about`. No abre el registro real ni usa datos de usuarios. Autoría y licencia
+de cada foto están en [STACK.md](STACK.md). El clima con Open-Meteo ya está integrado
+(fila 7); sus condiciones se revisaron el 2026-12-27 (uso no comercial con
+atribución; un uso comercial requeriría un plan de pago). Priorizar reglas deterministas para ropa según temperatura, lluvia y
+viento. Los modelos pequeños siguen siendo una propuesta posterior: MiniLM
+cuantizado (aprox. 23 MB, Apache-2.0) es solo un candidato para búsqueda de
+texto, sujeto a mediciones y validación de español. El cambio de modelo de
+quitar fondo se pospone.
 
 Revalidación del 2026-11-10: build local aprobado y 44/44 E2E de autenticación,
 perfil y administración aprobados (22 escritorio y 22 móvil emulado), sin
@@ -343,10 +373,10 @@ sin adelantar fechas para simular el paso del tiempo. Siguen pendientes las
 subidas tardías/no finalizadas, la baja administrativa y reautenticación Google
 reales, otro dispositivo offline y el ensayo de restauración. No cierra 5C o 6.
 
-Pendiente de experiencia (6), reportado en móvil el 2026-11-09: bloquear el
-desplazamiento de la página de fondo mientras haya un modal abierto y restaurarlo
-al cerrar, conservando su posición. Validar en móvil y escritorio sin impedir el
-scroll interno del modal. No se ha implementado esta corrección.
+Experiencia (6), reportado en móvil el 2026-11-09: desplazamiento de la página
+de fondo con un modal abierto. El bloqueo de scroll está implementado en
+`globals.css`, pendiente de publicación; falta validarlo en un iOS físico sin
+impedir el scroll interno del modal.
 
 El cambio de contraseña por correo se validó en Preview con entrega real,
 uso único y caducidad comprobados por el propietario. Turnstile completó una
@@ -365,9 +395,9 @@ aprobado no demuestra que ese canal temporal esté mitigado.
    Una excepción de administrador requiere autorización expresa del propietario.
 5. Publicar con variables de producción y comprobar acceso, sincronización e imágenes.
 6. Mantener 5A y 5B cerradas funcionalmente, publicar el endurecimiento de la
-   caducidad y completar 5C; después, experiencia y seguimiento (6), avatar
-   opcional (7) y rendimiento y compatibilidad, incluido iPhone (8), sin
-   reclasificarlos como completos por aprobar CI.
+   caducidad; completar 5C en una rama aparte; seguir experiencia (6) y
+   rendimiento y compatibilidad, incluido iPhone (8), sin reclasificarlos como
+   completos por aprobar CI. El probador de avatar (7) queda descartado.
 
 ## Trabajo y documentación
 

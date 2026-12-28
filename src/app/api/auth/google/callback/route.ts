@@ -25,6 +25,7 @@ import {
   linkGoogleAccount,
   linkGoogleAccountByEmail,
 } from '@/server/repositories/auth-accounts-repository';
+import { parseReturnPath } from '@/lib/domain/return-path';
 import {
   AccountError,
   registerInvitedGoogleAccount,
@@ -200,9 +201,7 @@ export async function GET(request: Request): Promise<Response> {
       await createSession(subjectOwner.user.id);
       return redirectTo(
         request,
-        returnTo?.startsWith('/') && !returnTo.startsWith('//') && !returnTo.includes('\\')
-          ? returnTo
-          : '/',
+        parseReturnPath(returnTo) ?? '/',
         config.appUrl,
       );
     }
@@ -218,9 +217,7 @@ export async function GET(request: Request): Promise<Response> {
     await createSession(user.id);
     return redirectTo(
       request,
-      returnTo?.startsWith('/') && !returnTo.startsWith('//') && !returnTo.includes('\\')
-        ? returnTo
-        : '/',
+      parseReturnPath(returnTo) ?? '/',
       config.appUrl,
     );
   } catch (error) {

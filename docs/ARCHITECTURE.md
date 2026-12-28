@@ -98,6 +98,9 @@ respetando referencias ajenas, se sigue en 5C.
 `recommendOutfits()` es pura y determinista. Lee prendas, conjuntos y calendario
 locales, usa una semilla y contexto manual validado, y devuelve hasta tres
 sugerencias explicadas. El contexto vive en KV por usuario y no se sincroniza.
+Cuando hay ciudad configurada, las sugerencias consultan de forma gratuita la API
+pública de Open-Meteo (`/api/weather/cities` y `/api/weather/forecast`) y
+guardan el pronóstico diario en Dexie ligado a ciudad y fecha local (`src/lib/weather/`).
 
 ## Servidor y límites
 
@@ -221,6 +224,35 @@ Este procedimiento todavía necesita aceptación y ensayo; no existe una compuer
 automática implementada. Un eventual registro privado del propietario debe quedar
 fuera de Git y fuera de la restauración que podría sobrescribirlo. No se usa la
 ausencia de fotos de Cloudinary como prueba de una cuenta eliminada.
+
+## Instalación desde Perfil
+
+El proveedor raíz conserva en memoria el evento de instalación de Chromium antes
+de navegar al perfil. El botón consume ese evento una sola vez; aceptar el aviso
+no se presenta como instalación terminada hasta recibir `appinstalled`. Sin oferta
+nativa se muestran opciones manuales; en modo standalone se oculta la oferta.
+Si un simulador incrusta la app, se ofrece abrir el mismo perfil en una pestaña
+propia. No se relajan las protecciones anti-iframe del servidor para soportarlo.
+El modo de desarrollo desregistra el service worker y limpia únicamente cachés
+estática/runtime: la instalación se valida con una compilación final local o
+Preview, sin borrar IndexedDB ni confundir emulación con un dispositivo físico.
+
+## Demostración pública
+
+`/demo` es una ruta pública fuera de los grupos autenticados. Su layout no monta
+sesión, Dexie, motor de sincronización ni registro del service worker: comparte
+con la aplicación solo piezas de presentación (`app-frame`, kit de UI, panel de
+clima) y lógica pura (sugerencias, filtros, fechas). Los datos ficticios de
+`src/lib/demo` viven en un reducer de React que sobrevive a la navegación entre
+secciones y se pierde al recargar. La fecha se calcula en el navegador, para que
+el prerenderizado no fije el día del build. No llama a `/api/*`, Cloudinary ni Neon,
+y no escribe en IndexedDB, almacenamiento web ni cookies. Un service worker ya
+instalado ignora `/demo` y `/demo/*`, así que no guarda sus páginas ni imágenes en
+Cache Storage (los estáticos compartidos de Next sí se cachean como siempre).
+
+`tests/unit/demo-isolation.test.ts` recorre el grafo de imports de la ruta y falla
+si alcanza alguno de esos módulos; `tests/e2e/demo.spec.ts` comprueba el
+comportamiento en el navegador.
 
 ## Recuperación y compatibilidad
 
