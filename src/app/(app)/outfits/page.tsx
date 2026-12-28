@@ -9,6 +9,21 @@ import { GarmentPhoto } from '@/components/garment-photo';
 import { PlusIcon, SparklesIcon } from '@/components/icons';
 import { Button, EmptyState } from '@/components/ui';
 
+/*
+  Área de fotos con proporción fija: `contain: size` impide que el tamaño natural
+  de las imágenes la agrande. Cuadrícula 2x2; con 1, 2 o 3 prendas no quedan huecos.
+*/
+const PHOTO_AREA = [
+  'tablet:grid tablet:aspect-[4/3] tablet:grid-cols-2 tablet:grid-rows-2 tablet:gap-2 tablet:space-x-0',
+  'tablet:overflow-hidden tablet:rounded-2xl tablet:bg-surface-alt tablet:p-2 tablet:[contain:size]',
+  'tablet:[&>*:only-child]:col-span-2 tablet:[&>*:only-child]:row-span-2',
+  'tablet:[&>*:first-child:nth-last-child(2)]:row-span-2 tablet:[&>*:nth-child(2):last-child]:row-span-2',
+  'tablet:[&>*:first-child:nth-last-child(3)]:row-span-2',
+].join(' ');
+
+const OUTFIT_GRID =
+  'grid gap-3 sm:grid-cols-2 tablet:gap-4 desktop:grid-cols-3 desktop:2xl:grid-cols-4';
+
 export default function OutfitsPage() {
   const { profile } = useSession();
 
@@ -53,7 +68,7 @@ export default function OutfitsPage() {
       </div>
 
       {data === undefined ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className={OUTFIT_GRID}>
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="card-surface h-40 animate-pulse" />
           ))}
@@ -70,7 +85,7 @@ export default function OutfitsPage() {
           }
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2" data-testid="outfits-list">
+        <div className={OUTFIT_GRID} data-testid="outfits-list">
           {outfits.map((outfit) => {
             const slotGarments = outfit.slots
               .map((slot) => garments.find((g) => g.id === slot.garmentId && !g.deletedAt))
@@ -80,20 +95,20 @@ export default function OutfitsPage() {
                 key={outfit.id}
                 href={`/outfits/${outfit.id}`}
                 data-testid="outfit-card"
-                className="card-surface flex items-center gap-4 p-4 transition-shadow hover:shadow-card"
+                className="card-surface flex items-center gap-4 p-4 transition-shadow hover:shadow-card tablet:flex-col tablet:items-stretch tablet:gap-3"
               >
-                <div className="flex -space-x-4">
+                <div className={`flex -space-x-4 ${PHOTO_AREA}`} data-testid="outfit-card-photos">
                   {slotGarments.slice(0, 4).map((garment) => (
                     <GarmentPhoto
                       key={garment.id}
                       imageId={garment.photoId}
                       alt={garment.name ?? ''}
-                      className="h-16 w-16 border-2 border-surface object-cover"
+                      className="h-16 w-16 border-2 border-surface object-cover tablet:h-full tablet:min-h-0 tablet:w-full tablet:min-w-0 tablet:border-0 tablet:object-contain"
                       iconSize={20}
                     />
                   ))}
                   {slotGarments.length === 0 && (
-                    <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-surface-alt text-text-muted">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-surface-alt text-text-muted tablet:h-full tablet:w-full">
                       <SparklesIcon size={22} />
                     </div>
                   )}

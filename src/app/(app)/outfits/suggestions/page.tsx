@@ -48,6 +48,21 @@ const STYLE_LABELS: Record<RecommendationContext['style'], string> = {
   colorful: 'Colorido',
 };
 
+/* Tres tarjetas solo desde xl: con la barra lateral, a 1024px quedan demasiado estrechas. */
+const RESULTS_GRID =
+  'grid gap-4 lg:grid-cols-3 tablet:grid-cols-2 desktop:grid-cols-2 desktop:xl:grid-cols-3';
+
+/*
+  Misma proporción en todas las tarjetas para que los títulos queden alineados,
+  sea cual sea el número de prendas; con 1, 2 o 3 no quedan huecos.
+*/
+const PHOTO_AREA = [
+  'tablet:aspect-square tablet:min-h-0 tablet:auto-rows-[minmax(0,1fr)] tablet:[contain:size]',
+  'tablet:[&>*:only-child]:col-span-2 tablet:[&>*:only-child]:row-span-2',
+  'tablet:[&>*:first-child:nth-last-child(2)]:row-span-2 tablet:[&>*:nth-child(2):last-child]:row-span-2',
+  'tablet:[&>*:first-child:nth-last-child(3)]:row-span-2',
+].join(' ');
+
 function signature(ids: readonly (string | null)[]): string {
   return ids.filter((id): id is string => id !== null).sort().join('|');
 }
@@ -181,6 +196,8 @@ export default function OutfitSuggestionsPage() {
         </div>
       </header>
 
+      {/* En el teléfono el contenedor solo conserva la separación vertical. */}
+      <div className="space-y-6 desktop:grid desktop:grid-cols-[minmax(0,1fr)_20rem] desktop:gap-6 desktop:space-y-0">
       <section className="card-surface p-4 sm:p-6" aria-labelledby="context-title">
         <div className="mb-4 flex items-center justify-between gap-4">
           <div>
@@ -191,7 +208,7 @@ export default function OutfitSuggestionsPage() {
             Restablecer
           </button>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 desktop:grid-cols-2 desktop:2xl:grid-cols-4">
           <Field label="Ocasión">
             <Select
               value={context.occasion}
@@ -234,11 +251,12 @@ export default function OutfitSuggestionsPage() {
       </section>
 
       <WeatherCard userId={profile.userId} compact onWeather={setWeather} />
+      </div>
 
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
 
       {data === undefined ? (
-        <div className="grid gap-4 lg:grid-cols-3" aria-label="Preparando sugerencias">
+        <div className={RESULTS_GRID} aria-label="Preparando sugerencias">
           {Array.from({ length: 3 }).map((_, index) => <div key={index} className="card-surface h-96 animate-pulse" />)}
         </div>
       ) : suggestions.length === 0 ? (
@@ -266,7 +284,7 @@ export default function OutfitSuggestionsPage() {
             </Button>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className={RESULTS_GRID}>
             {suggestions.map((suggestion, index) => {
               const suggestionGarments = suggestion.slots
                 .map((slot) => garmentById.get(slot.garmentId ?? ''))
@@ -274,17 +292,17 @@ export default function OutfitSuggestionsPage() {
               const saved = savedSignatures.has(suggestion.key);
               return (
                 <article key={suggestion.key} className="card-surface flex min-w-0 flex-col overflow-hidden" data-testid="suggestion-card">
-                  <div className="grid min-h-56 grid-cols-2 gap-2 bg-surface-alt p-3">
+                  <div className={`grid min-h-56 grid-cols-2 gap-2 bg-surface-alt p-3 ${PHOTO_AREA}`}>
                     {suggestionGarments.map((garment) => (
-                      <div key={garment.id} className="relative min-h-24 overflow-hidden rounded-2xl bg-surface">
+                      <div key={garment.id} className="relative min-h-24 overflow-hidden rounded-2xl bg-surface tablet:min-h-0">
                         <GarmentPhoto
                           imageId={garment.photoId}
                           alt={garment.name ?? CATEGORY_LABELS[garment.category] ?? 'Prenda'}
-                          className="h-full w-full object-contain p-2"
+                          className="h-full w-full object-contain p-2 tablet:absolute tablet:inset-0 tablet:pb-8"
                           rounded="rounded-2xl"
                           iconSize={26}
                         />
-                        <span className="absolute bottom-1.5 left-1.5 rounded-full bg-surface/90 px-2 py-1 text-[10px] font-semibold text-text-secondary backdrop-blur">
+                        <span className="absolute bottom-1.5 left-1.5 rounded-full bg-surface/90 px-2 py-1 text-[10px] font-semibold text-text-secondary backdrop-blur tablet:max-w-[calc(100%-0.75rem)] tablet:truncate">
                           {CATEGORY_LABELS[garment.category] ?? garment.category}
                         </span>
                       </div>

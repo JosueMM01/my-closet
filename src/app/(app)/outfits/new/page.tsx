@@ -28,7 +28,7 @@ const CATEGORY_ORDER = new Map<string, number>(
 export default function OutfitBuilderPage() {
   return (
     <Suspense
-      fallback={<div className="card-surface mx-auto h-96 max-w-2xl animate-pulse" aria-label="Cargando editor" />}
+      fallback={<div className="card-surface mx-auto h-96 max-w-2xl animate-pulse desktop:max-w-6xl" aria-label="Cargando editor" />}
     >
       <OutfitBuilder />
     </Suspense>
@@ -134,7 +134,7 @@ function OutfitBuilder() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-2xl desktop:max-w-6xl">
       <div className="mb-5 flex items-center justify-between">
         <h1 className="font-heading text-3xl font-semibold tracking-tight text-text-primary">
           Crear conjunto
@@ -149,11 +149,15 @@ function OutfitBuilder() {
         </button>
       </div>
 
-      <form onSubmit={handleSave} className="space-y-6">
+      <form
+        onSubmit={handleSave}
+        className="space-y-6 desktop:grid desktop:grid-cols-[minmax(0,1fr)_clamp(16rem,30%,22rem)] desktop:items-start desktop:gap-8 desktop:space-y-0"
+      >
+        <div className="space-y-6">
         <div className="card-surface overflow-hidden p-4 sm:p-6">
-          <div className="grid min-h-72 grid-cols-2 gap-3 rounded-3xl bg-surface-alt p-4 sm:min-h-96">
+          <div className="grid min-h-72 grid-cols-2 gap-3 rounded-3xl bg-surface-alt p-4 sm:min-h-96 desktop:xl:grid-cols-3">
             {slots.length === 0 ? (
-              <div className="col-span-2 flex flex-col items-center justify-center text-center text-text-muted">
+              <div className="col-span-2 flex flex-col items-center justify-center text-center text-text-muted desktop:xl:col-span-3">
                 <SparklesIcon size={44} className="mb-3 opacity-50" />
                 <p className="font-semibold">Aún no has seleccionado prendas</p>
                 <p className="mt-1 max-w-xs text-sm">
@@ -171,7 +175,7 @@ function OutfitBuilder() {
                     <GarmentPhoto
                       imageId={garment?.photoId ?? null}
                       alt={garment?.name ?? CATEGORY_LABELS[slot.category] ?? slot.category}
-                      className="h-full w-full object-contain p-2"
+                      className="h-full w-full object-contain p-2 desktop:max-h-56"
                       iconSize={30}
                     />
                   </div>
@@ -270,6 +274,9 @@ function OutfitBuilder() {
           )}
         </section>
 
+        </div>
+
+        <div className="space-y-6 desktop:sticky desktop:top-6">
         <div className="card-surface space-y-4 p-5">
           <Field label="Nombre" hint="Opcional">
             <TextInput
@@ -312,6 +319,7 @@ function OutfitBuilder() {
         <Button type="submit" size="lg" className="w-full" loading={saving} data-testid="save-outfit">
           Guardar conjunto
         </Button>
+        </div>
       </form>
     </div>
   );
