@@ -1,6 +1,23 @@
 @import "tailwindcss";
 
 /*
+  Diseños anchos. Exigen altura además de anchura para que un teléfono en
+  horizontal conserve el diseño móvil. Van después de los breakpoints de
+  Tailwind y en este orden: `desktop:` gana a `tablet:` y ambos a la base.
+*/
+@custom-variant tablet {
+  @media (width >= 48rem) and (height >= 30rem) {
+    @slot;
+  }
+}
+
+@custom-variant desktop {
+  @media (width >= 64rem) and (height >= 30rem) {
+    @slot;
+  }
+}
+
+/*
   Design system — Soft Editorial Closet
   Cálido, elegante, minimalista, mobile-first, fotografías protagonistas.
 */
